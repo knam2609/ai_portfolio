@@ -1,0 +1,23 @@
+# Install: `pre-commit install`. Update pins: `pre-commit autoupdate`.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=2048"]
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+  - repo: local
+    hooks:
+      - id: kb-lint
+        name: kb_lint (knowledge/ is public-only)
+        entry: uv run python tools/kb_lint.py
+        language: system
+        files: ^knowledge/
+        pass_filenames: false

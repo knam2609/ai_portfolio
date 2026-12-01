@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose
+
+  tools:
+    name: tools (kb_lint, ruff, pytest, pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: uv sync
+        run: uv sync --locked
+      - name: ruff
+        run: uv run ruff check && uv run ruff format --check
+      - name: pytest
+        run: uv run pytest
+      - name: kb_lint (knowledge/ is public-only, AGENTS.md rule 1)
+        env:
+          # One private term per line. Set it in Settings > Secrets and variables > Actions.
+          KB_PRIVATE_TERMS: ${{ secrets.KB_PRIVATE_TERMS }}
+        run: |
+          umask 077
+          printf '%s\n' "$KB_PRIVATE_TERMS" > "$RUNNER_TEMP/private_terms.txt"
+          uv run python tools/kb_lint.py --denylist "$RUNNER_TEMP/private_terms.txt" --require-denylist
+      - name: pip-audit
+        run: |
+          uv export --frozen --format requirements.txt -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit --strict --disable-pip -r "$RUNNER_TEMP/requirements.txt"
+
+  # api and web jobs are added as each phase lands (see docs/PLAN.md).

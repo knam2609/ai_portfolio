@@ -1,0 +1,48 @@
+# Comments must be on their own line: a "#" after a pattern becomes part of it.
+
+# --- Secrets & private data (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+**/secrets.env
+# Cloudflare Tunnel credentials
+infra/cloudflared/*.json
+# Denylist of strings that must never reach the KB or model output
+private_terms.txt
+**/private_terms.txt
+
+# --- Build outputs ---
+# Generated retrieval index (rebuilt by tools/build_index.py)
+knowledge/dist/
+api/target/
+web/dist/
+web/.astro/
+node_modules/
+
+# --- Runtime data ---
+*.sqlite
+*.sqlite3
+*.db
+logs/
+
+# --- Python ---
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# --- Terraform ---
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/*.tfvars
+!infra/terraform/*.tfvars.example
+
+# --- OS / editors ---
+.DS_Store
+.idea/
+.vscode/

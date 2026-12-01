@@ -1,0 +1,41 @@
+# cargo-deny config. Run: `cargo deny check` (part of the api check in AGENTS.md).
+
+[graph]
+targets = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"]
+
+[advisories]
+# Fail on any RustSec advisory: vulnerabilities, unmaintained, unsound, yanked.
+unmaintained = "all"
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Permissive licences only. Add to this list deliberately, one PR at a time.
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+  "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+# The allow list is ahead of the dependencies; unused entries are fine.
+unused-allowed-license = "allow"
+
+[licenses.private]
+# portfolio-api itself is publish = false, so it needs no licence field.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+# Only crates.io. No git dependencies, no other registries.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

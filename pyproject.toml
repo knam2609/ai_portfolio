@@ -1,0 +1,34 @@
+[project]
+name = "ai-portfolio-tools"
+version = "0.1.0"
+description = "Offline tooling for ai_portfolio: knowledge-base lint, index build, red-team eval"
+requires-python = ">=3.12"
+dependencies = [
+  "pillow>=12",
+  "pyyaml>=6.0.2",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.4",
+  "ruff>=0.14",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tools"]
+pythonpath = ["tools"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+include = ["tools/**/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tools/tests/**" = ["S101"]  # assert is how pytest works

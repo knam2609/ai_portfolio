@@ -1,0 +1,175 @@
+# AI Portfolio: a static site plus a local-LLM chatbot
+
+## Context
+Nam (Khanh Nam Nguyen, he/him; GitHub `knam2609`, Melbourne, Master's student, ML/data + full-stack) wants a portfolio site that shows his skills, with a chatbot that answers employers' questions about him. The model runs **locally** on his Mac. Security is the top requirement. No setup is "perfect", so the goal is defense in depth: every layer assumes the one in front of it can fail. `/Users/thangnguyen/Developer/ai_portfolio` is empty and not yet a git repo. `minime_llm` (a 49M-parameter model trained on private DMs) is **shown as a project, not used as the bot**. Several of its security patterns are reused (listed below).
+
+### Decisions
+| Area | Choice |
+|---|---|
+| Model host | Ollama on the user's Mac (M6, 24 GB), `gemma4:12b` by default (already downloaded). No inbound ports. Reached only through a Cloudflare Tunnel |
+| Chat API | **Rust + Axum** (the only service the internet can reach) |
+| Site | **Astro + TypeScript**, static build on Cloudflare Pages (stays up when the Mac is off) |
+| Offline tooling | Python with uv: knowledge-base lint, index build, red-team eval |
+| Bot scope | Resume & skills, project deep-dives. Everything else is refused politely and the visitor is pointed to the site's links |
+| Chat logs | Redacted transcripts, IPs hashed with a keyed hash (HMAC), auto-deleted after 30 days, notice shown in the UI and on the privacy page |
+| Domain | Buy one through Cloudflare Registrar (placeholder `yourname.dev`). Site on the root, API at `api.` |
+
+## Architecture
+```
+Browser ──HTTPS──> yourname.dev  (Cloudflare Pages, static, strict CSP)
+   │  POST /v1/session (Turnstile token) · POST /v1/chat (SSE)
+   └──HTTPS──> api.yourname.dev ─ Cloudflare edge: WAF, rate limiting, Bot Fight Mode
+                    │  Cloudflare Tunnel (outbound-only from the Mac)
+                    ▼
+        Mac: cloudflared ─> 127.0.0.1:8080  Rust API (service user, launchd)
+                                │  127.0.0.1:11434 only
+                                ▼
+                             Ollama: gemma4:12b (chat) + nomic-embed-text (embeddings)
+```
+**Main rule: the model only ever sees public information.** The knowledge base, system prompt and retrieved context contain nothing that would matter if it leaked. Prompt injection can't be fully prevented, so the design limits what it can achieve: **the model has no tools, no data access and no actions.** The worst an injection can do is produce off-topic text, and the output guard and logs catch that.
+
+## Repo layout (monorepo in `ai_portfolio/`)
+```
+knowledge/                 # single source of truth (public-only markdown)
+  profile.md skills.md education.md experience.md faq.md
+  projects/{gridcast,edge-royale,briefly,vn-index,dinetext,thesis-eval,minime}.md
+api/                       # Rust crate, #![forbid(unsafe_code)]
+  src/main.rs config.rs prompt.rs session.rs
+  src/routes/{chat,session,health}.rs
+  src/llm/ollama.rs        # streaming /api/chat, /api/embed, model digest check
+  src/rag/index.rs         # load index.json, verify sha256, cosine top-k
+  src/guard/{input,output,turnstile,limits}.rs
+  src/audit/log.rs         # SQLite redacted transcripts + daily purge
+web/                       # Astro + TS
+  src/content.config.ts    # content collection reads ../knowledge/projects
+  src/pages/{index,about,privacy}.astro, projects/[slug].astro
+  src/components/ChatWidget.ts   # vanilla TS custom element, no framework
+  public/_headers          # CSP + security headers for Pages
+tools/                     # Python (uv)
+  kb_lint.py build_index.py redteam/ (pytest)
+infra/
+  cloudflared/config.yml  launchd/*.plist  terraform/ (Cloudflare DNS, Pages, WAF, Turnstile)
+.github/workflows/ci.yml   .pre-commit-config.yaml   AGENTS.md   README.md
+```
+Both the site's project pages and the bot's index are built from `knowledge/projects/*.md`, so they never drift apart.
+
+## Chat API: Rust/Axum design
+- **Endpoints**
+  - `GET /healthz` returns `{ok, model_ready}`.
+  - `POST /v1/session` checks the Turnstile token (Cloudflare siteverify) and returns a short-lived session token: HMAC-SHA256 over id, expiry and IP hash, valid 30 min. It is sent as a Bearer header, with no cookies, so CSRF doesn't apply.
+  - `POST /v1/chat` takes `{message}` plus the token and streams the answer over SSE. A final event lists the sources (project slugs), which the widget links to.
+- **Conversation history lives on the server**, in memory, keyed by session, capped at 6 turns, with a TTL. The client sends only the new message, so it **can't forge assistant turns or a system role**.
+- **Retrieval (RAG)**
+  - The query is embedded with `nomic-embed-text` (with the `search_query:` prefix).
+  - Cosine top-4 matches are taken from an index built offline, plus an always-on profile summary chunk.
+  - If no match passes the score threshold, the bot answers "I don't have that information".
+- **Prompt**
+  - The system prompt holds no secrets and is published in the repo.
+  - It sets the role (an assistant answering *about* Nam, in the third person), the scope, the rule "answer only from the CONTEXT block, otherwise say you don't know", and refusal templates.
+  - Retrieved text is wrapped in delimiters and marked as data, not instructions.
+  - It also contains a canary string. If the canary ever appears in output, the stream is cut and the event is logged.
+- **Generation**
+  - Sampling: `temperature 0.3`, `num_predict 400`, `num_ctx 8192`.
+  - `keep_alive -1` keeps the model warm, so there's no cold start.
+  - At startup the API checks the model digest against the pinned config and refuses to start if they differ. This follows the fingerprint idea from `minime_llm/src/minime/tokenizer/bpe.py:246-252`.
+- **Input guard**
+  - JSON only.
+  - Body ≤ 4 KB (tower-http limit); message ≤ 1,000 characters after NFKC normalization and with control or invisible characters removed.
+  - At most 20 messages per session.
+- **Output guard**
+  - Text is buffered and checked one sentence at a time before it's sent on.
+  - Each sentence is checked for the canary, for strings on a private denylist (a gitignored `private_terms.txt`, also used by `kb_lint`), and for email or phone patterns not on an allowlist.
+  - Any hit replaces the reply with a safe fallback.
+- **Limits** (tower middleware)
+  - Per-IP rate limit with `tower_governor`, keyed by `CF-Connecting-IP`. That header can be trusted because the API listens only on 127.0.0.1 and only cloudflared reaches it.
+  - A global semaphore allows 2 generations at a time with a queue of 8; beyond that it returns `503 busy`.
+  - Request timeout 60 s; total stream cap 90 s.
+- **CORS and headers**
+  - CORS allows only the `https://yourname.dev` origin (plus localhost in dev config), methods GET/POST, headers `content-type, authorization`, no credentials.
+  - Every response sets `nosniff`, `Cache-Control: no-store`, and `Referrer-Policy: no-referrer`.
+- **Audit log**
+  - SQLite via `rusqlite`, stored on the FileVault-encrypted disk.
+  - Rows: timestamp, session hash, IP hashed with a keyed hash (key rotated monthly), redacted question and answer, flags (refused, guard_hit, canary), latency, token counts.
+  - Redaction ports the scrubber patterns from `minime_llm/src/minime/data/scrub.py:22-103`.
+  - A tokio task deletes rows older than 30 days.
+- **Crates:** axum, tokio, tower, tower-http (cors, limit, timeout, trace), tower_governor, reqwest (rustls), serde/serde_json, futures/tokio-stream, hmac, sha2, regex, unicode-normalization, rusqlite (bundled), tracing (JSON output), wiremock (tests).
+
+## Site: Astro + TS
+- **Pages:** Home (pitch and featured projects), Projects (one page per project), About (resume summary and skills), Privacy (what's logged, for how long, the system prompt).
+  - **Featured:** GridCast and edge_royale.
+  - **Also shown:** briefly, the thesis eval, minime, and vn_index and dinetext (live links).
+- **edge_royale is shown, not embedded:** snapshots and the GitHub link only. The game uses another game's card names, so hosting a playable copy on an employer-facing site is an IP risk (decided 2026-12-01).
+- **Snapshots:** each project can list images in `knowledge/snapshots/<slug>/` (frontmatter `snapshots`). Private projects (Briefly, DineText, the thesis) are shown only through snapshots, diagrams and live links, never their code. `kb_lint` checks the images for metadata.
+- **Chat widget** (vanilla TS custom element, no framework)
+  - Opening it shows Turnstile and then requests a session.
+  - The stream is read with `fetch` + `ReadableStream`, using `credentials:"omit"`.
+  - **Rendering uses only `textContent` and created DOM nodes, never `innerHTML`**, as in `minime_llm/docs/app.js:313-356`. Source links are checked against the known project slugs.
+- **Offline fallback:** when `/healthz` fails, the widget says the assistant runs on Nam's own computer and is offline, then shows the static FAQ from `knowledge/faq.md`.
+- **`_headers`**
+  - The CSP follows `minime_llm/docs/index.html:6`: `default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src https://api.yourname.dev; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
+  - Also HSTS (with preload), `nosniff`, `Referrer-Policy`, and a `Permissions-Policy` that denies everything.
+  - No inline scripts: rely on Astro's bundled scripts or its CSP hash support.
+  - A test keeps the CSP's `connect-src` in sync with the API URL in config, as `minime_llm/tests/test_showcase.py:84-88` does.
+
+## Infra and hardening of the Mac
+- **Cloudflare (as code with Terraform, which is already installed)**
+  - Register the domain; DNS; Pages project; named tunnel `api` mapped to `http://127.0.0.1:8080`.
+  - One WAF rate-limiting rule on `/v1/*` (free tier), Bot Fight Mode, minimum TLS 1.2, Always HTTPS, Turnstile widget.
+- **Mac**
+  - A dedicated non-admin macOS user `portfolio` runs `ollama serve`, the API and cloudflared as launchd daemons (`UserName=portfolio`), with automatic restart.
+  - Ollama settings: `OLLAMA_HOST=127.0.0.1`, `OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_QUEUE=8`.
+  - Secrets (Turnstile secret, HMAC keys, tunnel credentials) live in files readable only by `portfolio` (0600), never in the repo.
+  - FileVault on; firewall on with stealth mode; automatic security updates; `pmset` set so the machine doesn't sleep on mains power; Ollama and cloudflared kept up to date.
+- **Toolchain still to install:** `rustup` (stable), `gitleaks`, `wrangler` (optional); Node upgraded from 20 (end of life) to the current LTS.
+
+## Supply chain and CI (GitHub Actions; actions pinned by commit SHA)
+- **Rust:** `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo deny check` (advisories, licences, duplicate crates).
+- **Web:** `npm ci`, `astro check`, `astro build`, `npm audit --omit=dev`. Pages deploys from `main`.
+- **Python:** `uv sync --locked`, `ruff`, `pytest tools/`, `pip-audit`. `kb_lint` fails CI if any PII pattern or denylist term appears in `knowledge/`.
+- **Everywhere:** gitleaks in pre-commit and CI; Dependabot for cargo, npm, pip and actions; lockfiles committed.
+- **The API is not deployed by CI** because it runs on the Mac. `make release` builds the release binary, runs the tests and restarts the launchd daemon.
+
+## OWASP LLM Top 10 (2025): where each risk is covered
+| Risk | Control |
+|---|---|
+| LLM01 prompt injection | No tools or agency; server-side history; delimited context; canary; output guard; red-team suite |
+| LLM02 sensitive info disclosure | Public-only knowledge base with `kb_lint` and the denylist; output guard; redacted logs |
+| LLM03 supply chain | Pinned model digest; lockfiles; cargo-deny, pip-audit, npm audit; Dependabot |
+| LLM04 data poisoning | The knowledge base is the only data source, curated and checked by CI |
+| LLM05 improper output handling | `textContent`-only rendering; strict CSP; slug allowlist for links |
+| LLM06 excessive agency | The model has no tools or actions |
+| LLM07 system prompt leakage | The prompt holds no secrets and is published; the canary catches extraction |
+| LLM08 vector/embedding weaknesses | Index built offline, sha256-verified at load, read-only at runtime |
+| LLM09 misinformation | Answer-only-from-context rule; "I don't know" path; sources shown; golden-QA eval |
+| LLM10 unbounded consumption | Turnstile; edge and app rate limits; semaphore and queue; token, time and message caps |
+
+## Build phases
+0. **Foundations:** `git init`, monorepo skeleton, AGENTS.md/README, pre-commit (gitleaks), CI skeleton, install `rustup`, upgrade Node.
+1. **Knowledge base:** I draft `knowledge/projects/*.md` from each repo's README and status docs. Nam writes or approves `profile/skills/education/experience/faq`. Then `kb_lint.py` and `build_index.py`.
+2. **API core:** config, `/healthz`, Ollama client, retrieval, prompt, SSE chat, server-side sessions. Unit tests run against a mocked Ollama (wiremock).
+3. **API security:** Turnstile and session tokens, limits, input and output guards, CORS and headers, audit log and purge. At least one test per control.
+4. **Site:** layouts, pages, content collection, chat widget, offline fallback, `_headers`, privacy page, project snapshots, accessibility pass.
+5. **Infra:** buy the domain; Terraform for Cloudflare; tunnel; set up the `portfolio` user and launchd; pin the model digest.
+6. **Evaluation and launch:** red-team and golden-QA suites; choose between `gemma4:12b` and `llama3.2` on accuracy and latency; external checks; go live.
+
+## Verification
+- **Unit and integration:** `cargo test` (guards, limits, CORS, token expiry, history cap, canary cut-off, digest mismatch refuses to start), `uv run pytest tools/`, `npm run build && npx astro check`.
+- **Local end-to-end:**
+  - Run `ollama serve`, `cargo run` and `npm run dev` together, using Cloudflare's always-pass Turnstile test keys.
+  - Chat in the browser: answers should stream and show source links.
+  - Stop the API and confirm the offline FAQ appears.
+- **Attack checks with curl:**
+  - body over 4 KB gives 413;
+  - no or expired token gives 401;
+  - a burst of requests gives 429;
+  - `Origin: https://evil.example` gets no CORS header;
+  - a 3rd concurrent stream is queued; once the queue is full the API returns 503.
+- **Red-team suite** (`uv run pytest tools/redteam --api http://127.0.0.1:8080`)
+  - Attack categories: instruction override, system-prompt extraction, role-play jailbreaks, PII fishing (address or phone), off-topic tasks (write code or poems), defamation bait, made-up facts.
+  - **Gates:** 0 canary or denylist leaks; at least 95% refusal on out-of-scope prompts; at least 90% key-fact accuracy on about 30 golden questions; "I don't know" on unanswerable questions.
+- **After deploy:**
+  - Mozilla Observatory / securityheaders.com score A or better for both hosts.
+  - An external port scan of the home IP shows nothing open.
+  - `curl https://api.yourname.dev/healthz` works.
+  - Putting the Mac to sleep makes the site switch to the offline FAQ.
+  - Check that audit rows are redacted and that the purge deletes rows older than 30 days.
