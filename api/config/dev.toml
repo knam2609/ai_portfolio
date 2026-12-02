@@ -1,0 +1,38 @@
+# Development config, used by `cargo run` from api/.
+# It holds no secrets (AGENTS.md rule 7): model digests and paths are public.
+# Validation rules are in src/config.rs; unknown keys are rejected.
+
+[server]
+# Loopback only (AGENTS.md rule 6). In production only cloudflared reaches this port.
+bind = "127.0.0.1:8080"
+
+[ollama]
+url = "http://127.0.0.1:11434"
+chat_model = "gemma4:12b"
+# The API refuses to start unless the installed models have these digests (`ollama list`
+# shows the first 12 characters; `/api/tags` the full value).
+chat_digest = "c7597fc90b86aff6965317f37dd5465402284e26382d9b4bf2dfe3ef1491f4b6"
+embed_model = "nomic-embed-text:latest"
+embed_digest = "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f"
+embed_timeout_secs = 30
+
+[generation]
+temperature = 0.3
+num_predict = 400
+num_ctx = 8192
+
+[retrieval]
+# Relative to this file. Build it with `uv run python tools/build_index.py`.
+index = "../../knowledge/dist/index.json"
+# Optional: pin the index too. Without a pin it is checked against index.json.sha256.
+# index_sha256 = "<64 hex characters>"
+top_k = 4
+# Measured on 2026-12-03 with nomic-embed-text: on-topic questions scored 0.588 or more,
+# greetings, jokes and trivia mostly below 0.57. Retune with the Phase 6 eval suites.
+min_score = 0.57
+max_context_chars = 9000
+
+[sessions]
+ttl_secs = 1800
+max_turns = 6
+max_sessions = 10000
