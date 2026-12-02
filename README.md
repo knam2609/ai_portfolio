@@ -2,7 +2,7 @@
 
 My portfolio site, with a chatbot that answers employers' questions about my skills and projects. The chatbot runs on a **local model** on my own computer, and nothing is sent to a third-party AI API.
 
-> Status: **Phase 1, the knowledge base.** The pages are drafted, `tools/kb_lint.py` checks them, and `tools/build_index.py` builds the retrieval index from them (`ollama serve` must be running). See [docs/PLAN.md](docs/PLAN.md) for the full design and build phases.
+> Status: **Phase 2, the API core.** The knowledge base is done (Phase 1). The Rust API answers questions from it through the local model, with history kept on the server; the security layer (Turnstile, limits, guards, audit log) is Phase 3. See [docs/PLAN.md](docs/PLAN.md) for the full design and build phases.
 
 ## Architecture
 
@@ -33,3 +33,21 @@ Browser ──> yourname.dev            static Astro site on Cloudflare Pages (s
 - Node LTS (26 or newer)
 - [uv](https://docs.astral.sh/uv/)
 - [pre-commit](https://pre-commit.com) and [gitleaks](https://github.com/gitleaks/gitleaks)
+
+## Run the API locally
+
+```sh
+OLLAMA_HOST=127.0.0.1:11434 ollama serve          # in another terminal
+uv run python tools/build_index.py                # knowledge/ -> knowledge/dist/index.json
+cd api && cargo run                               # reads api/config/dev.toml, listens on 127.0.0.1:8080
+```
+
+The API refuses to start if an installed model's digest differs from the one pinned in `api/config/dev.toml`, or if the index fails its sha256 check. Then try it:
+
+```sh
+TOKEN=$(curl -s -X POST localhost:8080/v1/session | jq -r .token)
+curl -N localhost:8080/v1/chat -H "Authorization: Bearer $TOKEN" \
+     -H 'content-type: application/json' -d '{"message": "What is GridCast?"}'
+```
+
+The system prompt the model gets is [`api/prompts/system.txt`](api/prompts/system.txt). It is public on purpose (AGENTS.md rule 3).
