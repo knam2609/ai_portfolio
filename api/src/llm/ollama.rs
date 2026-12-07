@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::config::{GenerationConfig, OllamaConfig, loopback_http_url};
+use crate::util::install_crypto_provider;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 /// Longest gap allowed between reads, so a stuck generation can't hold a request open.
@@ -132,6 +133,7 @@ struct ChatLineMessage {
 impl OllamaClient {
     pub fn new(config: &OllamaConfig) -> Result<Self, OllamaError> {
         let base = loopback_http_url(&config.url).map_err(OllamaError::Url)?;
+        install_crypto_provider();
         let http = reqwest::Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())

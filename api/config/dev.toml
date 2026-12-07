@@ -1,10 +1,15 @@
 # Development config, used by `cargo run` from api/.
-# It holds no secrets (AGENTS.md rule 7): model digests and paths are public.
-# Validation rules are in src/config.rs; unknown keys are rejected.
+# It holds no secrets (AGENTS.md rule 7): model digests and paths are public, and the
+# secrets live in api/secrets/ (gitignored, mode 0600). Create them with
+# `scripts/dev-secrets.sh`. Validation rules are in src/config.rs; unknown keys are
+# rejected. Relative paths are relative to this file.
 
 [server]
 # Loopback only (AGENTS.md rule 6). In production only cloudflared reaches this port.
 bind = "127.0.0.1:8080"
+# CORS: the Astro dev server. A non-local origin here makes this a production config,
+# which turns the development shortcuts below into errors.
+allowed_origins = ["http://localhost:4321", "http://127.0.0.1:4321"]
 
 [ollama]
 url = "http://127.0.0.1:11434"
@@ -36,3 +41,33 @@ max_context_chars = 9000
 ttl_secs = 1800
 max_turns = 6
 max_sessions = 10000
+max_messages = 20
+
+[turnstile]
+# scripts/dev-secrets.sh writes Cloudflare's always-pass test secret here. The widget's
+# matching test site key is 1x00000000000000000000AA; its token is XXXX.DUMMY.TOKEN.XXXX.
+secret_file = "../secrets/turnstile_secret"
+hostnames = ["localhost", "127.0.0.1"]
+allow_test_keys = true
+timeout_secs = 10
+
+[limits]
+# Per client IP: a burst, then one more every N seconds.
+session_burst = 5
+session_refill_secs = 60
+chat_burst = 10
+chat_refill_secs = 6
+# Matches OLLAMA_NUM_PARALLEL=2 and OLLAMA_MAX_QUEUE=8 (docs/PLAN.md, "Infra").
+max_concurrent = 2
+max_queued = 8
+request_timeout_secs = 60
+stream_timeout_secs = 90
+
+[guard]
+# The denylist kb_lint uses (gitignored). Optional in development, required in production.
+denylist_file = "../../private_terms.txt"
+
+[audit]
+db = "../data/audit.sqlite"
+ip_key_file = "../secrets/ip_hash_key"
+retention_days = 30

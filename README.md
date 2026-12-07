@@ -2,7 +2,7 @@
 
 My portfolio site, with a chatbot that answers employers' questions about my skills and projects. The chatbot runs on a **local model** on my own computer, and nothing is sent to a third-party AI API.
 
-> Status: **Phase 2, the API core.** The knowledge base is done (Phase 1). The Rust API answers questions from it through the local model, with history kept on the server; the security layer (Turnstile, limits, guards, audit log) is Phase 3. See [docs/PLAN.md](docs/PLAN.md) for the full design and build phases.
+> Status: **Phase 3, API security.** The knowledge base (Phase 1) and the API core (Phase 2) are done. The API now has Turnstile-gated sessions with signed tokens, rate and concurrency limits, input and output guards, CORS and security headers, and a redacted audit log. The site is Phase 4. See [docs/PLAN.md](docs/PLAN.md) for the full design and build phases.
 
 ## Architecture
 
@@ -39,15 +39,19 @@ Browser ──> yourname.dev            static Astro site on Cloudflare Pages (s
 ```sh
 OLLAMA_HOST=127.0.0.1:11434 ollama serve          # in another terminal
 uv run python tools/build_index.py                # knowledge/ -> knowledge/dist/index.json
+api/scripts/dev-secrets.sh                        # api/secrets/: Turnstile TEST secret + IP-hash key (0600)
 cd api && cargo run                               # reads api/config/dev.toml, listens on 127.0.0.1:8080
 ```
 
-The API refuses to start if an installed model's digest differs from the one pinned in `api/config/dev.toml`, or if the index fails its sha256 check. Then try it:
+The API refuses to start if an installed model's digest differs from the one pinned in `api/config/dev.toml`, if the index fails its sha256 check, or if a secret file can be read by anyone but its owner. Then try it. In development the Turnstile check uses Cloudflare's always-pass test keys, whose widget token is `XXXX.DUMMY.TOKEN.XXXX`:
 
 ```sh
-TOKEN=$(curl -s -X POST localhost:8080/v1/session | jq -r .token)
+TOKEN=$(curl -s -X POST localhost:8080/v1/session -H 'content-type: application/json' \
+     -d '{"turnstile": "XXXX.DUMMY.TOKEN.XXXX"}' | jq -r .token)
 curl -N localhost:8080/v1/chat -H "Authorization: Bearer $TOKEN" \
      -H 'content-type: application/json' -d '{"message": "What is GridCast?"}'
 ```
+
+The stream sends `delta` events, then `sources` and `done`. If the output guard stops an answer it sends `replace` with a fallback text instead. Redacted transcripts go to `api/data/audit.sqlite` (gitignored) and are deleted after 30 days.
 
 The system prompt the model gets is [`api/prompts/system.txt`](api/prompts/system.txt). It is public on purpose (AGENTS.md rule 3).

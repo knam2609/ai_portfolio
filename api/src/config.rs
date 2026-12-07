@@ -1,8 +1,12 @@
 //! API configuration, read from a TOML file at startup.
 //!
-//! The config holds no secrets (AGENTS.md rule 7). Phase 3 adds paths to secret files,
-//! never the secrets themselves. Unknown keys are rejected so a typo can't silently turn
-//! a control off.
+//! The config holds no secrets (AGENTS.md rule 7), only paths to secret files. Unknown keys
+//! are rejected so a typo can't silently turn a control off.
+//!
+//! A config is a *production* config when any allowed origin is not local (such as
+//! `https://yourname.dev`). Production configs can't accept Turnstile test keys, must
+//! name a denylist, and must verify Turnstile over https, so a development shortcut can't
+//! reach the live site by accident.
 
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -34,6 +38,10 @@ pub struct Config {
     pub generation: GenerationConfig,
     pub retrieval: RetrievalConfig,
     pub sessions: SessionConfig,
+    pub turnstile: TurnstileConfig,
+    pub limits: LimitsConfig,
+    pub guard: GuardConfig,
+    pub audit: AuditConfig,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -41,6 +49,9 @@ pub struct Config {
 pub struct ServerConfig {
     /// Must be a loopback address: only cloudflared reaches the API (AGENTS.md rule 6).
     pub bind: SocketAddr,
+    /// Browser origins allowed to call the API (CORS): `https://` origins, or
+    /// `http://localhost` and loopback IPs for development. Normalised when loaded.
+    pub allowed_origins: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -89,6 +100,72 @@ pub struct SessionConfig {
     /// Question-and-answer pairs kept per session; older ones are dropped.
     pub max_turns: usize,
     pub max_sessions: usize,
+    /// Questions one session may ask in total; after that the visitor starts a new one.
+    pub max_messages: u32,
+}
+
+pub const DEFAULT_TURNSTILE_URL: &str = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TurnstileConfig {
+    /// File holding the Turnstile secret key, mode 0600. Relative to the config file.
+    pub secret_file: PathBuf,
+    /// Cloudflare's siteverify endpoint. Only tests point it elsewhere (a loopback mock).
+    #[serde(default = "default_turnstile_url")]
+    pub verify_url: String,
+    /// Hostnames the widget may run on, as siteverify reports them.
+    pub hostnames: Vec<String>,
+    /// Accept Cloudflare's test keys (they pass every check). Development only.
+    #[serde(default)]
+    pub allow_test_keys: bool,
+    pub timeout_secs: u64,
+}
+
+fn default_turnstile_url() -> String {
+    DEFAULT_TURNSTILE_URL.to_owned()
+}
+
+/// Abuse limits (docs/PLAN.md, "Limits"). Rate limits are per client IP, using a bucket
+/// that holds `burst` requests and refills one every `refill_secs`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LimitsConfig {
+    pub session_burst: u32,
+    pub session_refill_secs: u64,
+    pub chat_burst: u32,
+    pub chat_refill_secs: u64,
+    /// Answers generated at once, and how many more may wait. Beyond that: 503.
+    pub max_concurrent: usize,
+    pub max_queued: usize,
+    /// Time allowed to start answering (headers sent), including the wait in the queue.
+    pub request_timeout_secs: u64,
+    /// Time allowed for a whole streamed answer.
+    pub stream_timeout_secs: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuardConfig {
+    /// The private denylist shared with kb_lint (gitignored `private_terms.txt`). Required
+    /// in production. Relative to the config file.
+    #[serde(default)]
+    pub denylist_file: Option<PathBuf>,
+    /// Exact strings the output guard lets through even though they look like an email
+    /// address or phone number. Empty unless Nam publishes a contact on purpose.
+    #[serde(default)]
+    pub allowed: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AuditConfig {
+    /// SQLite file for redacted transcripts. Relative to the config file.
+    pub db: PathBuf,
+    /// File holding the key for hashing IP addresses (64+ hex characters, mode 0600).
+    pub ip_key_file: PathBuf,
+    /// Rows older than this are deleted. At most 30, as the privacy page promises.
+    pub retention_days: u32,
 }
 
 impl Config {
@@ -104,11 +181,34 @@ impl Config {
     /// Parse and validate. Relative paths are resolved against `base_dir`.
     pub fn from_toml(text: &str, base_dir: &Path) -> Result<Self, ConfigError> {
         let mut config: Config = toml::from_str(text)?;
-        if config.retrieval.index.is_relative() {
-            config.retrieval.index = base_dir.join(&config.retrieval.index);
+        for path in [
+            &mut config.retrieval.index,
+            &mut config.turnstile.secret_file,
+            &mut config.audit.db,
+            &mut config.audit.ip_key_file,
+        ] {
+            resolve(path, base_dir);
         }
+        if let Some(path) = &mut config.guard.denylist_file {
+            resolve(path, base_dir);
+        }
+        config.server.allowed_origins = config
+            .server
+            .allowed_origins
+            .iter()
+            .map(|o| parse_origin(o))
+            .collect::<Result<_, _>>()
+            .map_err(ConfigError::Invalid)?;
         config.validate()?;
         Ok(config)
+    }
+
+    /// True when any allowed origin is a real site rather than a local dev server.
+    pub fn is_production(&self) -> bool {
+        self.server
+            .allowed_origins
+            .iter()
+            .any(|o| !is_local_origin(o))
     }
 
     fn validate(&self) -> Result<(), ConfigError> {
@@ -180,8 +280,147 @@ impl Config {
         if !(1..=100_000).contains(&s.max_sessions) {
             return bad("sessions.max_sessions must be 1..=100000".into());
         }
+        if !(1..=100).contains(&s.max_messages) {
+            return bad("sessions.max_messages must be 1..=100".into());
+        }
+
+        if !(1..=10).contains(&self.server.allowed_origins.len()) {
+            return bad("server.allowed_origins must list 1 to 10 origins".into());
+        }
+
+        let t = &self.turnstile;
+        let verify = Url::parse(&t.verify_url)
+            .map_err(|e| ConfigError::Invalid(format!("turnstile.verify_url: {e}")))?;
+        let loopback_mock =
+            verify.scheme() == "http" && loopback_http_url(&origin_of(&verify)).is_ok();
+        if verify.scheme() != "https" && !loopback_mock {
+            return bad("turnstile.verify_url must use https".into());
+        }
+        if t.hostnames.is_empty()
+            || t.hostnames.iter().any(|h| {
+                h.is_empty()
+                    || !h
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-.".contains(&b))
+            })
+        {
+            return bad("turnstile.hostnames must be lowercase host names".into());
+        }
+        if !(1..=30).contains(&t.timeout_secs) {
+            return bad("turnstile.timeout_secs must be 1..=30".into());
+        }
+
+        let l = &self.limits;
+        for (name, value) in [
+            ("session_burst", l.session_burst),
+            ("chat_burst", l.chat_burst),
+        ] {
+            if !(1..=100).contains(&value) {
+                return bad(format!("limits.{name} must be 1..=100"));
+            }
+        }
+        for (name, value) in [
+            ("session_refill_secs", l.session_refill_secs),
+            ("chat_refill_secs", l.chat_refill_secs),
+        ] {
+            if !(1..=3600).contains(&value) {
+                return bad(format!("limits.{name} must be 1..=3600"));
+            }
+        }
+        if !(1..=16).contains(&l.max_concurrent) {
+            return bad("limits.max_concurrent must be 1..=16".into());
+        }
+        if l.max_queued > 64 {
+            return bad("limits.max_queued must be 0..=64".into());
+        }
+        if !(1..=300).contains(&l.request_timeout_secs) {
+            return bad("limits.request_timeout_secs must be 1..=300".into());
+        }
+        if !(1..=600).contains(&l.stream_timeout_secs) {
+            return bad("limits.stream_timeout_secs must be 1..=600".into());
+        }
+
+        if self
+            .guard
+            .allowed
+            .iter()
+            .any(|a| a.trim().is_empty() || a.len() > 200)
+        {
+            return bad("guard.allowed entries must be 1 to 200 characters".into());
+        }
+
+        // The privacy page promises transcripts are deleted after 30 days.
+        if !(1..=30).contains(&self.audit.retention_days) {
+            return bad("audit.retention_days must be 1..=30".into());
+        }
+
+        if self.is_production() {
+            if t.allow_test_keys {
+                return bad(
+                    "turnstile.allow_test_keys is for development; this config allows a \
+                     non-local origin"
+                        .into(),
+                );
+            }
+            if loopback_mock {
+                return bad("turnstile.verify_url must use https in production".into());
+            }
+            if self.guard.denylist_file.is_none() {
+                return bad("guard.denylist_file is required in production".into());
+            }
+        }
         Ok(())
     }
+}
+
+fn resolve(path: &mut PathBuf, base_dir: &Path) {
+    if path.is_relative() {
+        *path = base_dir.join(&*path);
+    }
+}
+
+fn origin_of(url: &Url) -> String {
+    url.origin().ascii_serialization()
+}
+
+fn is_local_host(host: &str) -> bool {
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    host == "localhost" || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
+fn is_local_origin(origin: &str) -> bool {
+    Url::parse(origin)
+        .ok()
+        .and_then(|u| u.host_str().map(is_local_host))
+        .unwrap_or(false)
+}
+
+/// Parse a CORS origin: `https://host[:port]`, or `http://` to localhost or a loopback IP.
+/// No wildcards, paths, queries or credentials. Returns the normalised origin.
+pub fn parse_origin(raw: &str) -> Result<String, String> {
+    let url = Url::parse(raw).map_err(|e| format!("allowed origin {raw:?}: {e}"))?;
+    let host = url.host_str().unwrap_or("");
+    let scheme_ok = match url.scheme() {
+        "https" => !host.is_empty() && !host.contains('*'),
+        "http" => is_local_host(host),
+        _ => false,
+    };
+    if !scheme_ok {
+        return Err(format!(
+            "allowed origin {raw:?} must be https (http only for localhost)"
+        ));
+    }
+    if !url.username().is_empty()
+        || url.password().is_some()
+        || url.path() != "/"
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(format!(
+            "allowed origin {raw:?} must be scheme://host[:port] only"
+        ));
+    }
+    Ok(origin_of(&url))
 }
 
 impl OllamaConfig {
@@ -193,6 +432,22 @@ impl OllamaConfig {
 impl SessionConfig {
     pub fn ttl(&self) -> Duration {
         Duration::from_secs(self.ttl_secs)
+    }
+}
+
+impl TurnstileConfig {
+    pub fn timeout(&self) -> Duration {
+        Duration::from_secs(self.timeout_secs)
+    }
+}
+
+impl LimitsConfig {
+    pub fn request_timeout(&self) -> Duration {
+        Duration::from_secs(self.request_timeout_secs)
+    }
+
+    pub fn stream_timeout(&self) -> Duration {
+        Duration::from_secs(self.stream_timeout_secs)
     }
 }
 
@@ -235,6 +490,7 @@ pub(crate) mod tests {
             r#"
 [server]
 bind = "{bind}"
+allowed_origins = ["http://localhost:4321"]
 
 [ollama]
 url = "{ollama}"
@@ -259,8 +515,46 @@ max_context_chars = 9000
 ttl_secs = 1800
 max_turns = 6
 max_sessions = 10000
+max_messages = 20
+
+[turnstile]
+secret_file = "secrets/turnstile_secret"
+hostnames = ["localhost"]
+allow_test_keys = true
+timeout_secs = 10
+
+[limits]
+session_burst = 5
+session_refill_secs = 60
+chat_burst = 10
+chat_refill_secs = 6
+max_concurrent = 2
+max_queued = 8
+request_timeout_secs = 60
+stream_timeout_secs = 90
+
+[guard]
+
+[audit]
+db = "data/audit.sqlite"
+ip_key_file = "secrets/ip_hash_key"
+retention_days = 30
 "#
         )
+    }
+
+    /// The sample config as it would be in production.
+    fn production_toml() -> String {
+        sample_toml("127.0.0.1:8080", "http://127.0.0.1:11434")
+            .replace(
+                r#"allowed_origins = ["http://localhost:4321"]"#,
+                r#"allowed_origins = ["https://yourname.dev"]"#,
+            )
+            .replace("allow_test_keys = true", "allow_test_keys = false")
+            .replace(
+                "[guard]\n",
+                "[guard]\ndenylist_file = \"private_terms.txt\"\n",
+            )
     }
 
     fn parse(text: &str) -> Result<Config, ConfigError> {
@@ -268,13 +562,108 @@ max_sessions = 10000
     }
 
     #[test]
-    fn accepts_loopback_config_and_resolves_index_path() {
+    fn accepts_loopback_config_and_resolves_paths() {
         let config = parse(&sample_toml("127.0.0.1:8080", "http://127.0.0.1:11434")).unwrap();
         assert_eq!(
             config.retrieval.index,
             PathBuf::from("/etc/portfolio/dist/index.json")
         );
+        assert_eq!(
+            config.turnstile.secret_file,
+            PathBuf::from("/etc/portfolio/secrets/turnstile_secret")
+        );
+        assert_eq!(
+            config.audit.db,
+            PathBuf::from("/etc/portfolio/data/audit.sqlite")
+        );
+        assert_eq!(config.turnstile.verify_url, DEFAULT_TURNSTILE_URL);
+        assert!(!config.is_production());
         parse(&sample_toml("[::1]:8080", "http://[::1]:11434")).unwrap();
+
+        let prod = parse(&production_toml()).unwrap();
+        assert!(prod.is_production());
+        assert_eq!(
+            prod.guard.denylist_file,
+            Some(PathBuf::from("/etc/portfolio/private_terms.txt"))
+        );
+    }
+
+    #[test]
+    fn origins_are_exact_and_https_except_for_localhost() {
+        for ok in [
+            "https://yourname.dev",
+            "https://yourname.dev/",
+            "https://www.yourname.dev:8443",
+            "http://localhost:4321",
+            "http://127.0.0.1:4321",
+            "http://[::1]:4321",
+        ] {
+            parse_origin(ok).unwrap_or_else(|e| panic!("{ok}: {e}"));
+        }
+        assert_eq!(
+            parse_origin("https://YourName.dev/").unwrap(),
+            "https://yourname.dev"
+        );
+        for bad in [
+            "*",
+            "null",
+            "http://yourname.dev",
+            "http://192.168.1.5:4321",
+            "https://*.yourname.dev",
+            "https://yourname.dev/path",
+            "https://yourname.dev?x=1",
+            "https://user@yourname.dev",
+            "ftp://yourname.dev",
+            "yourname.dev",
+        ] {
+            assert!(parse_origin(bad).is_err(), "accepted {bad}");
+        }
+        let text = sample_toml("127.0.0.1:8080", "http://127.0.0.1:11434")
+            .replace("http://localhost:4321", "*");
+        assert!(parse(&text).is_err());
+        let text = sample_toml("127.0.0.1:8080", "http://127.0.0.1:11434").replace(
+            r#"allowed_origins = ["http://localhost:4321"]"#,
+            "allowed_origins = []",
+        );
+        assert!(parse(&text).is_err());
+    }
+
+    #[test]
+    fn production_configs_cannot_use_development_shortcuts() {
+        let prod = production_toml();
+        for (from, to, why) in [
+            (
+                "allow_test_keys = false",
+                "allow_test_keys = true",
+                "test keys",
+            ),
+            ("denylist_file = \"private_terms.txt\"\n", "", "no denylist"),
+            (
+                "timeout_secs = 10",
+                "timeout_secs = 10\nverify_url = \"http://127.0.0.1:9/siteverify\"",
+                "plain-http siteverify",
+            ),
+        ] {
+            assert!(prod.contains(from), "{why}");
+            let err = parse(&prod.replace(from, to)).unwrap_err();
+            assert!(matches!(err, ConfigError::Invalid(_)), "{why}: {err}");
+        }
+        // Even in development, siteverify is https or a loopback mock, nothing else.
+        let dev = sample_toml("127.0.0.1:8080", "http://127.0.0.1:11434").replace(
+            "timeout_secs = 10",
+            "timeout_secs = 10\nverify_url = \"http://example.com/siteverify\"",
+        );
+        assert!(parse(&dev).is_err());
+    }
+
+    #[test]
+    fn retention_is_at_most_30_days() {
+        // The privacy page promises transcripts are deleted after 30 days.
+        let base = sample_toml("127.0.0.1:8080", "http://127.0.0.1:11434");
+        for days in ["0", "31", "365"] {
+            let text = base.replace("retention_days = 30", &format!("retention_days = {days}"));
+            assert!(parse(&text).is_err(), "accepted {days}");
+        }
     }
 
     #[test]
@@ -323,6 +712,16 @@ max_sessions = 10000
             ("top_k = 4", "top_k = 0"),
             ("max_turns = 6", "max_turns = 0"),
             ("ttl_secs = 1800", "ttl_secs = 5"),
+            ("max_messages = 20", "max_messages = 0"),
+            ("chat_burst = 10", "chat_burst = 0"),
+            ("max_concurrent = 2", "max_concurrent = 0"),
+            ("max_queued = 8", "max_queued = 1000"),
+            ("stream_timeout_secs = 90", "stream_timeout_secs = 0"),
+            (r#"hostnames = ["localhost"]"#, "hostnames = []"),
+            (
+                r#"hostnames = ["localhost"]"#,
+                r#"hostnames = ["Yourname.dev"]"#,
+            ),
         ] {
             let text = base.replace(from, to);
             assert!(parse(&text).is_err(), "accepted {to}");
