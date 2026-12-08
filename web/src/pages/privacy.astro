@@ -1,0 +1,84 @@
+---
+import { getEntry } from 'astro:content';
+
+import Base from '../layouts/Base.astro';
+
+const prompt = await getEntry('prompts', 'system');
+if (!prompt) throw new Error('api/prompts/system.txt is missing');
+---
+
+<Base
+  title="Privacy"
+  description="What the chat assistant on this site logs, how long it is kept, and the assistant's full instructions."
+  section="privacy"
+>
+  <div class="page-head">
+    <h1>Privacy</h1>
+    <p class="lede">
+      This site sets no cookies of its own and has no analytics or tracking. The only part
+      that records anything is the chat assistant, and only when you use it.
+    </p>
+  </div>
+
+  <div class="prose">
+    <section class="section" aria-labelledby="privacy-browsing">
+      <h2 id="privacy-browsing">Browsing the site</h2>
+      <p>
+        The pages are static files served by Cloudflare Pages. Like any web host, Cloudflare
+        handles your IP address to deliver them. This site stores nothing in your browser
+        and loads nothing from third parties until you open the chat.
+      </p>
+    </section>
+
+    <section class="section" aria-labelledby="privacy-chat">
+      <h2 id="privacy-chat">Using the chat assistant</h2>
+      <ul>
+        <li>
+          <strong>Where it runs.</strong> The language model runs on Nam's own computer. Your
+          questions are not sent to an AI company.
+        </li>
+        <li>
+          <strong>The human check.</strong> Opening the chat runs Cloudflare Turnstile, which
+          checks that you are not a bot. Cloudflare processes signals from your browser to do
+          this, under its own privacy policy.
+        </li>
+        <li>
+          <strong>What is logged.</strong> For each question: the time, the question and the
+          answer with email addresses, phone numbers, links, handles, IP addresses and long
+          numbers removed, whether the answer was refused or blocked, how long it took and
+          how many tokens it used.
+        </li>
+        <li>
+          <strong>Your address.</strong> Your IP address is never stored. The log keeps only
+          a keyed hash of it (and of your conversation's ID), so questions from one visitor
+          can be grouped to stop abuse. The key changes every month, so hashes from different
+          months can't be linked.
+        </li>
+        <li>
+          <strong>How long.</strong> Log entries are deleted after 30 days. The conversation
+          itself is held in memory for at most 30 minutes, so the assistant can follow up on
+          earlier questions, and is never written to disk in full.
+        </li>
+        <li>
+          <strong>Who sees it.</strong> The log stays on Nam's computer, readable only by
+          the service that runs the assistant and by Nam. It is used to fix wrong answers
+          and to spot abuse.
+        </li>
+      </ul>
+      <p>
+        Please don't type personal details into the chat. The assistant can't contact Nam
+        for you; use LinkedIn or GitHub instead.
+      </p>
+    </section>
+
+    <section class="section" aria-labelledby="privacy-prompt">
+      <h2 id="privacy-prompt">The assistant's instructions</h2>
+      <p>
+        The assistant follows these instructions, word for word. They contain nothing
+        secret. The "canary" line is a tripwire: if it ever shows up in an answer, the
+        answer is blocked and logged.
+      </p>
+      <pre class="prompt"><code>{prompt.data.text}</code></pre>
+    </section>
+  </div>
+</Base>

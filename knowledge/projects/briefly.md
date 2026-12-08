@@ -1,7 +1,7 @@
 ---
 title: Briefly
 summary: A mobile news and companion app designed for older people. It offers curated Australian news summaries read aloud, a text companion with memory the user reviews and approves, and a push-to-talk voice prototype, on a low-cost AWS backend.
-stack: [TypeScript, React Native (Expo), Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL, pgvector, OpenAI API, AWS (Cognito, Polly, S3, CloudWatch), Terraform]
+stack: [TypeScript, React Native (Expo), Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL, pgvector, OpenAI API, "AWS (Cognito, Polly, S3, CloudWatch)", Terraform]
 links: {}
 featured: false
 status: Three versions complete. A small pilot is on hold pending accessibility retests. The source code is private; the snapshots come from the staging environment with a demo account and fictional chat content.

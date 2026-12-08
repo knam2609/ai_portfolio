@@ -1,0 +1,74 @@
+---
+import '../styles/global.css';
+
+import ChatWidget from '../components/ChatWidget.astro';
+import { siteConfig } from '../site-config.ts';
+
+interface Props {
+  title: string;
+  description: string;
+  /** Which top-level section is current, for aria-current in the nav. */
+  section?: 'home' | 'projects' | 'about' | 'privacy';
+}
+
+const { title, description, section } = Astro.props;
+const fullTitle = section === 'home' ? title : `${title} · Khanh Nam Nguyen`;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const nav = [
+  { href: '/projects/', label: 'Projects', id: 'projects' },
+  { href: '/about/', label: 'About', id: 'about' },
+  { href: '/privacy/', label: 'Privacy', id: 'privacy' },
+] as const;
+---
+
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="color-scheme" content="light dark" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="site-header__inner">
+        <a class="site-name" href="/" aria-current={section === 'home' ? 'page' : undefined}>
+          Khanh Nam Nguyen
+        </a>
+        <nav aria-label="Main">
+          <ul class="site-nav">
+            {
+              nav.map((item) => (
+                <li>
+                  <a href={item.href} aria-current={section === item.id ? 'page' : undefined}>
+                    {item.label}
+                  </a>
+                </li>
+              ))
+            }
+            <li><a href={siteConfig.github} rel="me">GitHub</a></li>
+            <li><a href={siteConfig.linkedin} rel="me">LinkedIn</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <p>
+        Built with Astro. The chat assistant runs on Nam's own computer and answers only
+        from this site. <a href="/privacy/">Privacy</a>
+      </p>
+    </footer>
+    <ChatWidget />
+  </body>
+</html>

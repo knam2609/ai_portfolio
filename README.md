@@ -2,7 +2,7 @@
 
 My portfolio site, with a chatbot that answers employers' questions about my skills and projects. The chatbot runs on a **local model** on my own computer, and nothing is sent to a third-party AI API.
 
-> Status: **Phase 3, API security.** The knowledge base (Phase 1) and the API core (Phase 2) are done. The API now has Turnstile-gated sessions with signed tokens, rate and concurrency limits, input and output guards, CORS and security headers, and a redacted audit log. The site is Phase 4. See [docs/PLAN.md](docs/PLAN.md) for the full design and build phases.
+> Status: **Phase 4, the site.** The knowledge base (Phase 1), the API core (Phase 2) and API security (Phase 3) are done. The site now has its pages, the chat widget, the offline FAQ and its security headers. Infrastructure (domain, tunnel, launchd) is Phase 5. See [docs/PLAN.md](docs/PLAN.md) for the full design and build phases.
 
 ## Architecture
 
@@ -55,3 +55,25 @@ curl -N localhost:8080/v1/chat -H "Authorization: Bearer $TOKEN" \
 The stream sends `delta` events, then `sources` and `done`. If the output guard stops an answer it sends `replace` with a fallback text instead. Redacted transcripts go to `api/data/audit.sqlite` (gitignored) and are deleted after 30 days.
 
 The system prompt the model gets is [`api/prompts/system.txt`](api/prompts/system.txt). It is public on purpose (AGENTS.md rule 3).
+
+## Run the site locally
+
+```sh
+cd web
+npm ci                     # exact versions from package-lock.json; no install scripts run
+npm run dev                # http://127.0.0.1:4321, hot reload (no CSP in dev mode)
+npm run build && npm run preview   # serves dist/ with its real _headers (CSP and all)
+```
+
+Pages are built from `knowledge/`: one page per `knowledge/projects/*.md`, the About page from `profile`, `experience`, `education` and `skills`, and the FAQ from `faq.md` (plain text only). The privacy page publishes `api/prompts/system.txt` word for word.
+
+With the API running, open the chat with "Ask about Nam". The widget checks `/healthz`, runs Turnstile (the always-pass test key by default), starts a session and streams answers. If the API or the model is down, it shows the FAQ instead. Everything from the network is shown with `textContent`, and source links must be one of the site's own project pages.
+
+`npm run build` writes `dist/_headers` (CSP, HSTS, Permissions-Policy and so on) from the same API URL the widget uses. A production build takes two variables and refuses unsafe values:
+
+| Variable | Default | In production |
+|---|---|---|
+| `PUBLIC_API_URL` | `http://127.0.0.1:8080` | must be `https://`, a bare origin |
+| `PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare's always-pass test key | must be a real site key |
+
+Tests: `npm test` (widget, SSE parser, link allowlist, CSP, no HTML sinks in `src/`) and, after a build, `npm run test:dist` (no inline scripts or styles, CSP in sync, no broken links, published prompt matches).

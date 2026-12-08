@@ -1,0 +1,111 @@
+---
+import { Image } from 'astro:assets';
+import { render } from 'astro:content';
+
+import Base from '../../layouts/Base.astro';
+import { getProjects, projectLinks, projectSnapshots, type Project } from '../../lib/projects.ts';
+
+export async function getStaticPaths() {
+  const projects = await getProjects();
+  return projects.map((project, i) => ({
+    params: { slug: project.id },
+    props: {
+      project,
+      previous: projects[i - 1],
+      next: projects[i + 1],
+    },
+  }));
+}
+
+interface Props {
+  project: Project;
+  previous?: Project;
+  next?: Project;
+}
+
+const { project, previous, next } = Astro.props;
+const { Content } = await render(project);
+const links = projectLinks(project);
+const snapshots = projectSnapshots(project);
+const external = (href: string) => href.startsWith('https://');
+---
+
+<Base title={project.data.title} description={project.data.summary} section="projects">
+  <article class="project">
+    <header class="page-head">
+      <p class="breadcrumb"><a href="/projects/">Projects</a></p>
+      <h1>{project.data.title}</h1>
+      <p class="lede">{project.data.summary}</p>
+      <dl class="facts">
+        <div>
+          <dt>Status</dt>
+          <dd>{project.data.status}</dd>
+        </div>
+        <div>
+          <dt>Stack</dt>
+          <dd>
+            <ul class="chips">
+              {project.data.stack.map((tech) => <li>{tech}</li>)}
+            </ul>
+          </dd>
+        </div>
+        {
+          links.length > 0 && (
+            <div>
+              <dt>Links</dt>
+              <dd>
+                <ul class="link-list">
+                  {links.map((link) => (
+                    <li>
+                      <a href={link.href} rel={external(link.href) ? 'noopener' : undefined}>
+                        {link.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          )
+        }
+      </dl>
+    </header>
+
+    {
+      snapshots.length > 0 && (
+        <section class="snapshots" aria-label="Snapshots">
+          {snapshots.map((s, i) => (
+            <figure class:list={['snapshot', { 'snapshot--portrait': s.image.height > s.image.width }]}>
+              {s.image.format === 'svg' ? (
+                <img src={s.image.src} width={s.image.width} height={s.image.height} alt={s.alt} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
+              ) : (
+                <Image
+                  src={s.image}
+                  alt={s.alt}
+                  widths={s.image.height > s.image.width ? [320, 640] : [700, 1400]}
+                  sizes={s.image.height > s.image.width ? '(min-width: 44rem) 13rem, 50vw' : '(min-width: 44rem) 42rem, 100vw'}
+                  loading={i === 0 ? 'eager' : 'lazy'}
+                />
+              )}
+            </figure>
+          ))}
+        </section>
+      )
+    }
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    <aside class="callout" aria-label="Ask about this project">
+      <p>
+        Questions about {project.data.title}? The assistant can answer from this page.
+      </p>
+      <button type="button" class="button button--primary" data-open-chat>Ask the assistant</button>
+    </aside>
+
+    <nav class="pager" aria-label="More projects">
+      {previous && <a rel="prev" href={`/projects/${previous.id}/`}>← {previous.data.title}</a>}
+      {next && <a rel="next" href={`/projects/${next.id}/`}>{next.data.title} →</a>}
+    </nav>
+  </article>
+</Base>

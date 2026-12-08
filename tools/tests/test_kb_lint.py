@@ -228,6 +228,11 @@ def test_missing_and_unknown_keys(tmp_path):
     [
         ("featured: false", "featured: maybe", "featured must be true or false"),
         ("stack: [Python]", "stack: []", "stack must be a non-empty list of strings"),
+        (
+            "stack: [Python]",
+            "stack: [Python, AWS (S3, EC2)]",
+            "stack item with unbalanced parentheses: quote items that contain commas",
+        ),
         ("title: Example", "title: ''", "title must be a non-empty string"),
         (
             "repo: https://github.com/example/example",

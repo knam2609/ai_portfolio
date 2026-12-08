@@ -1,0 +1,24 @@
+---
+import ProjectCard from '../../components/ProjectCard.astro';
+import Base from '../../layouts/Base.astro';
+import { getProjects } from '../../lib/projects.ts';
+
+const projects = await getProjects();
+---
+
+<Base
+  title="Projects"
+  description="Projects by Khanh Nam Nguyen: electricity forecasting, a neural game agent, a small language model, mobile and web apps, and a Master's thesis on LLM evidence synthesis."
+  section="projects"
+>
+  <div class="page-head">
+    <h1>Projects</h1>
+    <p class="lede">
+      Each page covers what the project is, how it is built, its results and its known
+      limitations. Private projects are shown through snapshots and diagrams only.
+    </p>
+  </div>
+  <div class="grid">
+    {projects.map((project) => <ProjectCard project={project} headingLevel={2} />)}
+  </div>
+</Base>

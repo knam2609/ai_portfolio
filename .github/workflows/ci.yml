@@ -71,4 +71,33 @@ jobs:
         with:
           manifest-path: api/Cargo.toml
 
-  # The web job is added when the site lands (Phase 4, docs/PLAN.md).
+  web:
+    name: web (astro check, tests, build, npm audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: npm ci
+        # web/.npmrc sets ignore-scripts: no dependency install scripts run.
+        run: npm ci
+      - name: astro check
+        run: npx astro check
+      - name: unit tests (widget, SSE parser, link allowlist, CSP, no HTML sinks)
+        run: npm test
+      - name: build
+        # Local defaults (API on 127.0.0.1, Turnstile test key). The production build
+        # (Phase 5) sets PUBLIC_API_URL and PUBLIC_TURNSTILE_SITE_KEY.
+        run: npm run build
+      - name: dist tests (CSP in sync, no inline code, links, published prompt)
+        run: npm run test:dist
+      - name: npm audit
+        run: npm audit --omit=dev
