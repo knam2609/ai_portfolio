@@ -19,7 +19,7 @@ Rules for anyone working in this repo, human or AI. The design is in [docs/PLAN.
 
 | Component | Check | Run |
 |---|---|---|
-| api | `cargo fmt --check && cargo clippy -- -D warnings && cargo test && cargo deny check` | `cargo run` |
+| api | `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check` | `scripts/dev-secrets.sh` once, then `cargo run` |
 | web | `npm ci && npx astro check && npm run build` | `npm run dev` |
 | tools | `uv run ruff check && uv run ruff format --check && uv run pytest && uv run python tools/kb_lint.py` | `uv run python tools/build_index.py` |
 | secrets | `gitleaks git .` | |

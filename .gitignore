@@ -23,8 +23,13 @@ web/.astro/
 node_modules/
 
 # --- Runtime data ---
+# The API's audit log (redacted transcripts) and its SQLite side files
+api/data/
 *.sqlite
 *.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
 *.db
 logs/
 

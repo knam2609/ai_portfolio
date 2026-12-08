@@ -1,8 +1,8 @@
 //! The prompt (docs/PLAN.md, "Prompt").
 //!
 //! The system prompt holds no secrets and is published (AGENTS.md rule 3). Its canary
-//! string is there to detect extraction: Phase 3's output guard cuts the stream if it
-//! ever appears in an answer.
+//! string is there to detect extraction: the output guard (guard/output.rs) cuts the
+//! stream if it ever appears in an answer.
 //!
 //! Retrieved text goes in the latest user message, inside a CONTEXT block whose tags
 //! carry a random id, so a visitor can't close the block or fake one by guessing the tag.
@@ -16,6 +16,10 @@ pub const SYSTEM_PROMPT: &str = include_str!("../prompts/system.txt");
 
 /// Must match the string in prompts/system.txt (a test checks this).
 pub const CANARY: &str = "PORTFOLIO-CANARY-498e79bd540df160";
+
+/// How the model's off-topic refusal starts (rule 4 of the system prompt). An answer
+/// starting with it is logged as refused.
+pub const REFUSAL_PREFIX: &str = "I can only answer questions about Nam's background";
 
 /// Sent without calling the chat model when nothing in the index matches the question.
 pub const NO_MATCH_REPLY: &str = "I can only answer questions about Nam's background, \
@@ -97,6 +101,12 @@ mod tests {
         for word in ["password", "api key", "secret", "@", "token"] {
             assert!(!lower.contains(word), "system prompt mentions {word:?}");
         }
+    }
+
+    #[test]
+    fn refusals_are_recognisable() {
+        assert!(SYSTEM_PROMPT.contains(&format!("reply only: \"{REFUSAL_PREFIX}")));
+        assert!(NO_MATCH_REPLY.starts_with(REFUSAL_PREFIX));
     }
 
     #[test]

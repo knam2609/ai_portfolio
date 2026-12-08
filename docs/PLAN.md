@@ -81,7 +81,7 @@ Both the site's project pages and the bot's index are built from `knowledge/proj
   - Each sentence is checked for the canary, for strings on a private denylist (a gitignored `private_terms.txt`, also used by `kb_lint`), and for email or phone patterns not on an allowlist.
   - Any hit replaces the reply with a safe fallback.
 - **Limits** (tower middleware)
-  - Per-IP rate limit with `tower_governor`, keyed by `CF-Connecting-IP`. That header can be trusted because the API listens only on 127.0.0.1 and only cloudflared reaches it.
+  - Per-IP rate limit (a small GCRA limiter in `guard/limits.rs`; `tower_governor` was dropped to keep the dependency tree small and the limiter testable with paused time), keyed by `CF-Connecting-IP`, with an IPv6 /64 counted as one client. That header can be trusted because the API listens only on 127.0.0.1 and only cloudflared reaches it.
   - A global semaphore allows 2 generations at a time with a queue of 8; beyond that it returns `503 busy`.
   - Request timeout 60 s; total stream cap 90 s.
 - **CORS and headers**
@@ -92,7 +92,7 @@ Both the site's project pages and the bot's index are built from `knowledge/proj
   - Rows: timestamp, session hash, IP hashed with a keyed hash (key rotated monthly), redacted question and answer, flags (refused, guard_hit, canary), latency, token counts.
   - Redaction ports the scrubber patterns from `minime_llm/src/minime/data/scrub.py:22-103`.
   - A tokio task deletes rows older than 30 days.
-- **Crates:** axum, tokio, tower, tower-http (cors, limit, timeout, trace), tower_governor, reqwest (rustls), serde/serde_json, futures/tokio-stream, hmac, sha2, regex, unicode-normalization, rusqlite (bundled), tracing (JSON output), wiremock (tests).
+- **Crates:** axum, tokio, tower-http (cors, set-header, trace), reqwest (rustls with the ring provider: aws-lc's OpenSSL licence isn't on the cargo-deny allowlist), serde/serde_json, futures-util, hmac, sha2, regex, unicode-normalization, rusqlite (bundled), tracing (JSON output), wiremock (tests).
 
 ## Site: Astro + TS
 - **Pages:** Home (pitch and featured projects), Projects (one page per project), About (resume summary and skills), Privacy (what's logged, for how long, the system prompt).

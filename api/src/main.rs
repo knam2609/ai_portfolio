@@ -2,6 +2,7 @@
 //! Without either it reads config/dev.toml, relative to the working directory.
 #![forbid(unsafe_code)]
 
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -15,6 +16,7 @@ use tracing_subscriber::EnvFilter;
 const DEFAULT_CONFIG: &str = "config/dev.toml";
 const USAGE: &str = "usage: portfolio-api [--config PATH]  (or set PORTFOLIO_API_CONFIG)";
 const SWEEP_EVERY: Duration = Duration::from_secs(60);
+const PURGE_EVERY: Duration = Duration::from_secs(3600);
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -53,22 +55,46 @@ async fn run(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
     let bind = config.server.bind;
     let state = startup(config).await?;
 
-    let sessions = state.sessions.clone();
+    // Forget expired sessions and quiet rate-limit buckets.
+    let sweeper = state.clone();
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(SWEEP_EVERY);
         loop {
             tick.tick().await;
-            sessions.purge_expired();
+            sweeper.sessions.purge_expired();
+            sweeper.session_limiter.sweep();
+            sweeper.chat_limiter.sweep();
+        }
+    });
+    // Delete audit rows past retention: now, then hourly (AGENTS.md rule 8).
+    let audit = state.audit.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(PURGE_EVERY);
+        loop {
+            tick.tick().await;
+            audit.purge(unix_now());
         }
     });
 
+    let audit = state.audit.clone();
     let listener = TcpListener::bind(bind).await?;
     info!(%bind, "listening");
-    axum::serve(listener, router(state))
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    // Connect info gives the peer address when there is no CF-Connecting-IP (development).
+    axum::serve(
+        listener,
+        router(state).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
+    audit.flush().await;
     info!("stopped");
     Ok(())
+}
+
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
 /// Ctrl-C, or SIGTERM from launchd.

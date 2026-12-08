@@ -8,16 +8,21 @@ publish = false
 axum = { version = "0.8.9", features = ["macros"] }
 futures-util = "0.3.34"
 getrandom = "0.4.3"
-reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream"] }
+hmac = "0.13.0"
+regex = "1.13.2"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls-no-provider", "stream"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+rustls = { version = "0.23.47", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 sha2 = "0.11.3"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync"] }
 toml = "1.2.3"
-tower-http = { version = "0.7.1", features = ["trace"] }
+tower-http = { version = "0.7.1", features = ["cors", "set-header", "trace"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["json", "env-filter"] }
+unicode-normalization = "0.1.26"
 
 # AGENTS.md rule 9: no unsafe Rust anywhere in this crate.
 [lints.rust]
