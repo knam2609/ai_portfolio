@@ -2,7 +2,7 @@
 
 My portfolio site, with a chatbot that answers employers' questions about my skills and projects. The chatbot runs on a **local model** on my own computer, and nothing is sent to a third-party AI API.
 
-> Status: **Phase 4, the site.** The knowledge base (Phase 1), the API core (Phase 2) and API security (Phase 3) are done. The site now has its pages, the chat widget, the offline FAQ and its security headers. Infrastructure (domain, tunnel, launchd) is Phase 5. See [docs/PLAN.md](docs/PLAN.md) for the full design and build phases.
+> Status: **Phase 5, infrastructure.** The knowledge base, the API, its security controls and the site are done (Phases 1-4). The Cloudflare setup (Terraform), the tunnel and the Mac's launchd services are written and tested, and wait for a domain to go live: see [infra/README.md](infra/README.md). Phase 6 is evaluation and launch. See [docs/PLAN.md](docs/PLAN.md) for the full design and build phases.
 
 ## Architecture
 
@@ -24,7 +24,7 @@ Browser ──> yourname.dev            static Astro site on Cloudflare Pages (s
 | `api/` | Chat API, the only service the internet can reach | Rust, Axum |
 | `web/` | Portfolio site and chat widget | Astro, TypeScript |
 | `tools/` | Knowledge-base lint, index build, red-team eval | Python, uv |
-| `infra/` | Cloudflare (Terraform), tunnel config, launchd services | |
+| `infra/` | Cloudflare (Terraform), tunnel config, launchd services, Mac setup scripts ([runbook](infra/README.md)) | Terraform, sh |
 
 ## Prerequisites
 
@@ -77,3 +77,9 @@ With the API running, open the chat with "Ask about Nam". The widget checks `/he
 | `PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare's always-pass test key | must be a real site key |
 
 Tests: `npm test` (widget, SSE parser, link allowlist, CSP, no HTML sinks in `src/`) and, after a build, `npm run test:dist` (no inline scripts or styles, CSP in sync, no broken links, published prompt matches).
+
+## Deploy
+
+The site is built by Cloudflare Pages from `main`. The API runs on my Mac behind a Cloudflare Tunnel, as an unprivileged `portfolio` user, with its own Ollama on 127.0.0.1:11435. Setup, day-to-day tasks and secret rotation are in [infra/README.md](infra/README.md). Releasing a new API version is `make release`.
+
+Infra checks: `make test-infra` (Terraform fmt, validate and tests with mock providers, shellcheck, and the tests that keep the launchd, tunnel and API configs in agreement). `infra/macos/harden.sh` reports the Mac's own security settings.

@@ -22,13 +22,13 @@ mod util;
 use std::time::Duration;
 
 use axum::Router;
-use axum::extract::DefaultBodyLimit;
+use axum::extract::{DefaultBodyLimit, MatchedPath, Request};
 use axum::http::{HeaderName, HeaderValue, Method, header};
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::set_header::SetResponseHeaderLayer;
-use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
+use tower_http::trace::{DefaultOnResponse, TraceLayer};
 use tracing::Level;
 
 use crate::guard::limits::{rate_limit, request_timeout};
@@ -40,8 +40,13 @@ pub use state::{AppState, StartupError, startup};
 pub const MAX_BODY_BYTES: usize = 4 * 1024;
 
 /// Headers on every response, errors included. The API serves JSON and event streams
-/// only, so the CSP forbids everything.
-const SECURITY_HEADERS: [(HeaderName, &str); 4] = [
+/// only, so the CSP forbids everything. HSTS matters only once Cloudflare serves the API
+/// over https (browsers ignore it on plain http, as in development).
+const SECURITY_HEADERS: [(HeaderName, &str); 5] = [
+    (
+        header::STRICT_TRANSPORT_SECURITY,
+        "max-age=63072000; includeSubDomains",
+    ),
     (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
     (header::CACHE_CONTROL, "no-store"),
     (header::REFERRER_POLICY, "no-referrer"),
@@ -53,7 +58,8 @@ const SECURITY_HEADERS: [(HeaderName, &str); 4] = [
 
 /// The HTTP routes. From the outside in: security headers, CORS, request logging, the
 /// request timeout, the body limit, then per-route rate limits. Request logs carry
-/// method, path and status only: no headers, bodies or addresses (AGENTS.md rule 8).
+/// method, matched route and status only: no query strings, headers, bodies or
+/// addresses (AGENTS.md rule 8).
 pub fn router(state: AppState) -> Router {
     let limits = &state.config.limits;
     let session_limit = from_fn_with_state(state.session_limiter.clone(), rate_limit);
@@ -72,7 +78,7 @@ pub fn router(state: AppState) -> Router {
         ))
         .layer(
             TraceLayer::new_for_http()
-                .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
+                .make_span_with(request_span)
                 .on_response(DefaultOnResponse::new().level(Level::INFO)),
         )
         .layer(cors(&state.config.server.allowed_origins));
@@ -83,6 +89,17 @@ pub fn router(state: AppState) -> Router {
         ));
     }
     router.with_state(state)
+}
+
+/// The span request logs are written in. It names the route that matched (such as
+/// `/v1/chat`), never the URL the visitor sent: a query string or an unknown path is
+/// visitor-chosen text, and logs keep none of it (AGENTS.md rule 8).
+fn request_span(request: &Request) -> tracing::Span {
+    let route = request
+        .extensions()
+        .get::<MatchedPath>()
+        .map_or("(no route)", MatchedPath::as_str);
+    tracing::info_span!("request", method = %request.method(), route = %route)
 }
 
 /// CORS (docs/PLAN.md, "CORS and headers"): only the configured origins, GET and POST,

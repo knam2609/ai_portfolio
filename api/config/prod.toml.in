@@ -1,0 +1,69 @@
+# Production config template. `infra/macos/install.sh config` replaces @DOMAIN@ with the
+# domain from Terraform and installs the result as /usr/local/ai-portfolio/etc/api.toml
+# (root-owned, read-only to the `portfolio` user). Like dev.toml it holds no secrets
+# (AGENTS.md rule 7): they live in /Users/portfolio/secrets/, mode 0600.
+#
+# A test (src/config.rs) renders this file and checks that it is a valid production
+# config that matches dev.toml wherever the two should agree.
+
+[server]
+# Loopback only (AGENTS.md rule 6): only cloudflared reaches this port.
+bind = "127.0.0.1:8080"
+# A non-local origin makes this a production config: test keys and a missing denylist
+# are errors.
+allowed_origins = ["https://@DOMAIN@"]
+
+[ollama]
+# The service's own Ollama (infra/launchd/io.github.knam2609.portfolio.ollama.plist), not
+# the one on 11434 used for development. Its models are copied from the development
+# ones, so the digests match dev.toml.
+url = "http://127.0.0.1:11435"
+chat_model = "gemma4:12b"
+chat_digest = "c7597fc90b86aff6965317f37dd5465402284e26382d9b4bf2dfe3ef1491f4b6"
+embed_model = "nomic-embed-text:latest"
+embed_digest = "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f"
+embed_timeout_secs = 30
+
+[generation]
+temperature = 0.3
+num_predict = 400
+num_ctx = 8192
+
+[retrieval]
+# Installed by `make release` with its .sha256 file next to it.
+index = "/usr/local/ai-portfolio/share/index.json"
+top_k = 4
+min_score = 0.57
+max_context_chars = 9000
+
+[sessions]
+ttl_secs = 1800
+max_turns = 6
+max_sessions = 10000
+max_messages = 20
+
+[turnstile]
+secret_file = "/Users/portfolio/secrets/turnstile_secret"
+# The page the widget runs on.
+hostnames = ["@DOMAIN@"]
+allow_test_keys = false
+timeout_secs = 10
+
+[limits]
+session_burst = 5
+session_refill_secs = 60
+chat_burst = 10
+chat_refill_secs = 6
+# Matches OLLAMA_NUM_PARALLEL=2 and OLLAMA_MAX_QUEUE=8 in the Ollama daemon's plist.
+max_concurrent = 2
+max_queued = 8
+request_timeout_secs = 60
+stream_timeout_secs = 90
+
+[guard]
+denylist_file = "/Users/portfolio/secrets/private_terms.txt"
+
+[audit]
+db = "/Users/portfolio/data/audit.sqlite"
+ip_key_file = "/Users/portfolio/secrets/ip_hash_key"
+retention_days = 30

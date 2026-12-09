@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The chat API, run as the unprivileged `portfolio` user. Its binary and config are
+  root-owned (/usr/local/ai-portfolio), so the service can't change them. It refuses to
+  start until Ollama has the pinned models; launchd retries every 10 seconds.
+  Installed to /Library/LaunchDaemons by `infra/macos/install.sh services`.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>io.github.knam2609.portfolio.api</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/ai-portfolio/bin/portfolio-api</string>
+        <string>--config</string>
+        <string>/usr/local/ai-portfolio/etc/api.toml</string>
+    </array>
+    <key>UserName</key>
+    <string>portfolio</string>
+    <key>GroupName</key>
+    <string>portfolio</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HOME</key>
+        <string>/Users/portfolio</string>
+        <key>RUST_LOG</key>
+        <string>info</string>
+    </dict>
+    <key>WorkingDirectory</key>
+    <string>/Users/portfolio</string>
+    <!-- New files (the audit log) are readable by the service only. -->
+    <key>Umask</key>
+    <integer>63</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>StandardOutPath</key>
+    <string>/Users/portfolio/logs/api.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/portfolio/logs/api.log</string>
+</dict>
+</plist>
