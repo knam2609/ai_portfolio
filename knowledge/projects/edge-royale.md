@@ -1,7 +1,7 @@
 ---
 title: edge_royale
 summary: A single-player, real-time card-battle game in the browser, built on a deterministic simulation. The opponent, Edger, is a neural policy of about 37,000 parameters, trained offline and run inside the page.
-stack: [JavaScript, Node.js, PyTorch, Python, Parquet, AWS (CloudFormation, EC2, S3), GitHub Actions, Playwright]
+stack: [JavaScript, Node.js, PyTorch, Python, Parquet, "AWS (CloudFormation, EC2, S3)", GitHub Actions, Playwright]
 links:
   repo: https://github.com/knam2609/edge_royale
 featured: true

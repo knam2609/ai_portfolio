@@ -41,10 +41,11 @@ api/                       # Rust crate, #![forbid(unsafe_code)]
   src/guard/{input,output,turnstile,limits}.rs
   src/audit/log.rs         # SQLite redacted transcripts + daily purge
 web/                       # Astro + TS
-  src/content.config.ts    # content collection reads ../knowledge/projects
-  src/pages/{index,about,privacy}.astro, projects/[slug].astro
-  src/components/ChatWidget.ts   # vanilla TS custom element, no framework
-  public/_headers          # CSP + security headers for Pages
+  src/content.config.ts    # collections read ../knowledge (projects, about sections, FAQ) and the published prompt
+  src/pages/{index,about,privacy,404}.astro, projects/{index,[slug]}.astro
+  src/components/ChatWidget.astro  # widget markup + built-in offline FAQ
+  src/scripts/chat/{widget,sse,links,turnstile}.ts  # vanilla TS custom element, no framework
+  integrations/headers.ts  # writes dist/_headers (CSP + security headers) from the same API URL as the widget
 tools/                     # Python (uv)
   kb_lint.py build_index.py redteam/ (pytest)
 infra/

@@ -1,0 +1,61 @@
+---
+import ProjectCard from '../components/ProjectCard.astro';
+import Base from '../layouts/Base.astro';
+import { getProjects } from '../lib/projects.ts';
+
+const projects = await getProjects();
+const featured = projects.filter((p) => p.data.featured);
+const others = projects.filter((p) => !p.data.featured);
+---
+
+<Base
+  title="Khanh Nam Nguyen: data scientist and machine-learning engineer"
+  description="Portfolio of Khanh Nam Nguyen (Nam), a Melbourne data scientist and machine-learning engineer: forecasting, language models, game-playing agents and full-stack ML products."
+  section="home"
+>
+  <section class="hero" aria-labelledby="hero-title">
+    <p class="eyebrow">Data scientist · Machine-learning engineer · Melbourne</p>
+    <h1 id="hero-title">Khanh Nam Nguyen</h1>
+    <p class="lede">
+      Nam builds machine-learning systems end to end and ships them as products. His recent
+      projects put evaluation first: success criteria written before results, held-out data
+      scored once, and honest reporting of where a model falls short.
+    </p>
+    <p class="hero__meta">
+      Master of Data Science (research stream) at Monash University. Looking for Data
+      Scientist and Machine Learning Engineer roles: part-time roles and internships now,
+      full-time from July 2027.
+    </p>
+    <div class="actions">
+      <button type="button" class="button button--primary" data-open-chat>
+        Ask the assistant about Nam
+      </button>
+      <a class="button" href="/about/">Experience and skills</a>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="featured-title">
+    <h2 id="featured-title">Featured projects</h2>
+    <div class="grid grid--featured">
+      {featured.map((project) => <ProjectCard project={project} withImage />)}
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="more-title">
+    <h2 id="more-title">More projects</h2>
+    <div class="grid">
+      {others.map((project) => <ProjectCard project={project} />)}
+    </div>
+  </section>
+
+  <section class="section callout" aria-labelledby="assistant-title">
+    <h2 id="assistant-title">About the assistant</h2>
+    <p>
+      The chat assistant answers questions about Nam's background, skills and projects. It
+      runs on a language model on Nam's own computer, not a third-party AI service, and
+      answers only from this site's public pages, with links to its sources. When the
+      computer is off, it shows answers to common questions instead.
+      <a href="/privacy/">What is logged, and the assistant's full instructions</a>.
+    </p>
+  </section>
+</Base>

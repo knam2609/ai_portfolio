@@ -1,0 +1,51 @@
+---
+import { getCollection, getEntry, render } from 'astro:content';
+
+import Base from '../layouts/Base.astro';
+import { siteConfig } from '../site-config.ts';
+
+const sections = (await getCollection('about')).sort((a, b) => a.data.order - b.data.order);
+const rendered = await Promise.all(
+  sections.map(async (entry) => ({ entry, Content: (await render(entry)).Content })),
+);
+const faq = await getEntry('faq', 'faq');
+if (!faq) throw new Error('knowledge/faq.md is missing');
+---
+
+<Base
+  title="About"
+  description="Khanh Nam Nguyen's experience, education and skills: data science and machine learning, from research to shipped products."
+  section="about"
+>
+  <div class="page-head">
+    <h1>About Nam</h1>
+    <p class="lede">
+      Experience, education and skills. For anything else, use
+      <a href={siteConfig.linkedin} rel="me">LinkedIn</a> or
+      <a href={siteConfig.github} rel="me">GitHub</a>.
+    </p>
+  </div>
+
+  {
+    rendered.map(({ entry, Content }) => (
+      <section class="section prose" aria-labelledby={`about-${entry.id}`}>
+        <h2 id={`about-${entry.id}`}>{entry.data.title}</h2>
+        <Content />
+      </section>
+    ))
+  }
+
+  <section class="section prose" aria-labelledby="about-faq">
+    <h2 id="about-faq">{faq.data.title}</h2>
+    {
+      faq.data.items.map((item) => (
+        <>
+          <h3>{item.question}</h3>
+          {item.answer.map((p) => (
+            <p>{p}</p>
+          ))}
+        </>
+      ))
+    }
+  </section>
+</Base>

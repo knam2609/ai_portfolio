@@ -1,0 +1,121 @@
+---
+/**
+ * The chat panel's markup, rendered at build time; scripts/chat/widget.ts adds the
+ * behaviour. The offline FAQ is built in here, so it shows even when the API is down.
+ */
+import { getEntry } from 'astro:content';
+
+import { getProjects } from '../lib/projects.ts';
+import { siteConfig } from '../site-config.ts';
+
+const projects = (await getProjects()).map((p) => ({ slug: p.id, title: p.data.title }));
+/** Starter questions, checked against the real model (they get grounded answers). */
+const suggestions = [
+  'What is GridCast-AU?',
+  'What roles is Nam looking for?',
+  "What is Nam's thesis about?",
+];
+const faq = await getEntry('faq', 'faq');
+if (!faq) throw new Error('knowledge/faq.md is missing');
+---
+
+<chat-widget
+  class="chat"
+  data-api={siteConfig.apiOrigin}
+  data-sitekey={siteConfig.turnstileSiteKey}
+  data-projects={JSON.stringify(projects)}
+>
+  <button
+    type="button"
+    class="chat__launcher"
+    data-ref="launcher"
+    aria-expanded="false"
+    aria-controls="chat-panel"
+  >
+    Ask about Nam
+  </button>
+  <section
+    id="chat-panel"
+    class="chat__panel"
+    data-ref="panel"
+    role="dialog"
+    aria-labelledby="chat-title"
+    tabindex="-1"
+    hidden
+  >
+    <header class="chat__head">
+      <h2 id="chat-title" class="chat__title">Ask about Nam</h2>
+      <button type="button" class="chat__close" data-ref="close" aria-label="Close the chat">
+        <span aria-hidden="true">×</span>
+      </button>
+    </header>
+    <p class="chat__notice">
+      Answers come from a language model on Nam's own computer, using only this site's
+      public pages. It can make mistakes, so check the linked sources. Questions are kept
+      for 30 days with personal details removed. <a href="/privacy/">Privacy</a>
+    </p>
+    <div class="chat__log" data-ref="log">
+      <div class="chat__intro">
+        <p>Ask about Nam's projects, skills, education or experience. For example:</p>
+        <ul class="chat__suggestions">
+          {
+            suggestions.map((s) => (
+              <li>
+                <button type="button" class="suggestion" data-suggest disabled>
+                  {s}
+                </button>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+    <p class="chat__status" data-ref="status" role="status"></p>
+    <p class="visually-hidden" data-ref="announce" aria-live="polite"></p>
+    <div class="chat__check" data-ref="check"></div>
+    <button type="button" class="button chat__restart" data-ref="restart" hidden>
+      Start a new conversation
+    </button>
+    <form class="chat__form" data-ref="form">
+      <label for="chat-input" class="visually-hidden">Your question about Nam</label>
+      <textarea
+        id="chat-input"
+        class="chat__input"
+        data-ref="input"
+        rows="2"
+        maxlength="1000"
+        placeholder="Ask about Nam's projects, skills or experience"
+        disabled></textarea>
+      <button type="submit" class="button button--primary chat__send" data-ref="send" disabled>
+        Send
+      </button>
+    </form>
+    <section
+      class="chat__offline"
+      data-ref="offline"
+      aria-labelledby="chat-offline-title"
+      tabindex="-1"
+      hidden
+    >
+      <h3 id="chat-offline-title">The assistant is offline</h3>
+      <p>
+        It runs on Nam's own computer, which is switched off or busy right now. Here are
+        answers to common questions instead.
+      </p>
+      {
+        faq.data.items.map((item) => (
+          <details class="faq">
+            <summary>{item.question}</summary>
+            {item.answer.map((p) => (
+              <p>{p}</p>
+            ))}
+          </details>
+        ))
+      }
+    </section>
+  </section>
+</chat-widget>
+
+<script>
+  import '../scripts/chat/widget.ts';
+</script>

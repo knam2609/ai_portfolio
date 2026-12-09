@@ -212,6 +212,9 @@ def _project_findings(rel: str, slug: str, text: str, kb: Path) -> list[Finding]
             and all(isinstance(s, str) and s.strip() for s in stack)
         ):
             bad("stack must be a non-empty list of strings")
+        elif any(s.count("(") != s.count(")") for s in stack):
+            # `[AWS (S3, EC2)]` is three YAML items; quote it: `["AWS (S3, EC2)"]`.
+            bad("stack item with unbalanced parentheses: quote items that contain commas")
     if "featured" in data and not isinstance(data["featured"], bool):
         bad("featured must be true or false")
     if "links" in data:

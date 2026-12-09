@@ -1,0 +1,38 @@
+---
+import { Image } from 'astro:assets';
+
+import { projectSnapshots, type Project } from '../lib/projects.ts';
+
+interface Props {
+  project: Project;
+  /** Show the first snapshot (featured cards). */
+  withImage?: boolean;
+  headingLevel?: 2 | 3;
+}
+
+const { project, withImage = false, headingLevel = 3 } = Astro.props;
+const Heading = `h${headingLevel}` as 'h2' | 'h3';
+const snapshot = withImage ? projectSnapshots(project)[0] : undefined;
+const href = `/projects/${project.id}/`;
+---
+
+<article class:list={['card', { 'card--featured': withImage }]}>
+  {
+    snapshot && (
+      <div class="card__media">
+        {snapshot.image.format === 'svg' ? (
+          <img src={snapshot.image.src} width={snapshot.image.width} height={snapshot.image.height} alt="" decoding="async" />
+        ) : (
+          <Image src={snapshot.image} alt="" widths={[480, 960]} sizes="(min-width: 64rem) 30rem, 100vw" loading="eager" />
+        )}
+      </div>
+    )
+  }
+  <div class="card__body">
+    <Heading class="card__title"><a href={href}>{project.data.title}</a></Heading>
+    <p class="card__summary">{project.data.summary}</p>
+    <ul class="chips" aria-label="Stack">
+      {project.data.stack.slice(0, 6).map((tech) => <li>{tech}</li>)}
+    </ul>
+  </div>
+</article>
