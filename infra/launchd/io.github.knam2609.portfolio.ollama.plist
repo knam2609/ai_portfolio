@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The service's own Ollama, run as the unprivileged `portfolio` user. It listens on
+  127.0.0.1:11435 so it never clashes with the Ollama used for development (11434).
+  Installed to /Library/LaunchDaemons by `infra/macos/install.sh services`.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>io.github.knam2609.portfolio.ollama</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/ollama</string>
+        <string>serve</string>
+    </array>
+    <key>UserName</key>
+    <string>portfolio</string>
+    <key>GroupName</key>
+    <string>portfolio</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HOME</key>
+        <string>/Users/portfolio</string>
+        <!-- Loopback only (AGENTS.md rule 6). -->
+        <key>OLLAMA_HOST</key>
+        <string>127.0.0.1:11435</string>
+        <!-- Root-owned and read-only to the service (infra/macos/install.sh models), so
+             Ollama must not prune it. -->
+        <key>OLLAMA_MODELS</key>
+        <string>/Users/portfolio/models</string>
+        <key>OLLAMA_NOPRUNE</key>
+        <string>1</string>
+        <!-- The API's max_concurrent and max_queued match these. -->
+        <key>OLLAMA_NUM_PARALLEL</key>
+        <string>2</string>
+        <key>OLLAMA_MAX_QUEUE</key>
+        <string>8</string>
+        <!-- Keep the model loaded between visitors, so answers don't wait for a reload. -->
+        <key>OLLAMA_KEEP_ALIVE</key>
+        <string>30m</string>
+    </dict>
+    <key>WorkingDirectory</key>
+    <string>/Users/portfolio</string>
+    <key>Umask</key>
+    <integer>63</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>ProcessType</key>
+    <string>Standard</string>
+    <key>StandardOutPath</key>
+    <string>/Users/portfolio/logs/ollama.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/portfolio/logs/ollama.log</string>
+</dict>
+</plist>

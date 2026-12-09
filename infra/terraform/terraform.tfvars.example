@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (gitignored) and fill in. The API token is not set here: export
+# CLOUDFLARE_API_TOKEN instead (infra/README.md lists its permissions).
+account_id = "0123456789abcdef0123456789abcdef"
+domain     = "yourname.dev"

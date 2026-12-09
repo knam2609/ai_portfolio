@@ -1268,6 +1268,11 @@ async fn every_response_carries_the_security_headers() {
     ];
     for (status, headers, _) in responses {
         assert_eq!(
+            headers[header::STRICT_TRANSPORT_SECURITY],
+            "max-age=63072000; includeSubDomains",
+            "{status}"
+        );
+        assert_eq!(
             headers[header::X_CONTENT_TYPE_OPTIONS],
             "nosniff",
             "{status}"
@@ -1279,6 +1284,60 @@ async fn every_response_carries_the_security_headers() {
             "default-src 'none'; frame-ancestors 'none'",
             "{status}"
         );
+    }
+}
+
+/// A `std::io::Write` that appends to a shared buffer, to read back what was logged.
+#[derive(Clone, Default)]
+struct LogCapture(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for LogCapture {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Every log line this test binary writes from now on. The subscriber is global, not
+/// per-thread: tracing caches which call sites are enabled process-wide, so a thread-local
+/// subscriber misses events while other tests run in parallel.
+fn captured_logs() -> &'static LogCapture {
+    static LOGS: std::sync::OnceLock<LogCapture> = std::sync::OnceLock::new();
+    LOGS.get_or_init(|| {
+        let capture = LogCapture::default();
+        let writer = capture.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::INFO)
+            .with_ansi(false)
+            .with_writer(move || writer.clone())
+            .finish();
+        tracing::subscriber::set_global_default(subscriber).unwrap();
+        capture
+    })
+}
+
+#[tokio::test]
+async fn request_logs_name_the_route_not_the_url_sent() {
+    let logs = captured_logs();
+    let server = MockServer::start().await;
+    let t = app(&server).await;
+
+    // Markers no other test sends, so lines from parallel tests can't interfere.
+    get(
+        &t.app,
+        "/healthz?email=leak-7f3a@mail.test&phone=0400731984",
+    )
+    .await;
+    get(&t.app, "/v1/leak-7f3a@mail.test/0400731984").await;
+
+    let logged = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    assert!(logged.contains("route=/healthz"), "{logged}");
+    assert!(logged.contains("route=(no route)"), "{logged}");
+    for secret in ["leak-7f3a", "mail.test", "0400731984"] {
+        assert!(!logged.contains(secret), "{secret:?} was logged:\n{logged}");
     }
 }
 

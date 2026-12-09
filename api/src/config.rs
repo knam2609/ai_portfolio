@@ -733,4 +733,69 @@ retention_days = 30
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("config/dev.toml");
         Config::load(&path).unwrap();
     }
+
+    /// config/prod.toml.in as `infra/macos/install.sh config` renders it.
+    fn shipped_prod_toml() -> String {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("config/prod.toml.in");
+        std::fs::read_to_string(path)
+            .unwrap()
+            .replace("@DOMAIN@", "example.dev")
+    }
+
+    #[test]
+    fn shipped_prod_template_is_a_strict_production_config() {
+        let text = shipped_prod_toml();
+        assert!(!text.contains('@'), "an @PLACEHOLDER@ was left unrendered");
+        let config = parse(&text).unwrap();
+        assert!(config.is_production());
+        assert_eq!(config.server.allowed_origins, ["https://example.dev"]);
+        assert_eq!(config.turnstile.hostnames, ["example.dev"]);
+        assert!(!config.turnstile.allow_test_keys);
+        assert!(config.guard.denylist_file.is_some());
+        assert!(config.server.bind.ip().is_loopback());
+        // Every path is absolute: the daemon's working directory must not matter.
+        for path in [
+            &config.retrieval.index,
+            &config.turnstile.secret_file,
+            &config.audit.db,
+            &config.audit.ip_key_file,
+            config.guard.denylist_file.as_ref().unwrap(),
+        ] {
+            assert!(
+                text.contains(&format!("\"{}\"", path.display())),
+                "{path:?} is relative"
+            );
+        }
+    }
+
+    /// Production may differ from development only in where things are, never in the
+    /// pinned models or the limits: a change to one file must be made in both.
+    #[test]
+    fn shipped_prod_template_matches_dev_where_it_should() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let dev: toml::Table =
+            toml::from_str(&std::fs::read_to_string(dir.join("config/dev.toml")).unwrap()).unwrap();
+        let prod: toml::Table = toml::from_str(&shipped_prod_toml()).unwrap();
+        for table in ["generation", "sessions", "limits"] {
+            assert_eq!(dev[table], prod[table], "[{table}] differs");
+        }
+        let same = [
+            ("ollama", "chat_model"),
+            ("ollama", "chat_digest"),
+            ("ollama", "embed_model"),
+            ("ollama", "embed_digest"),
+            ("ollama", "embed_timeout_secs"),
+            ("retrieval", "top_k"),
+            ("retrieval", "min_score"),
+            ("retrieval", "max_context_chars"),
+            ("server", "bind"),
+            ("turnstile", "timeout_secs"),
+            ("audit", "retention_days"),
+        ];
+        for (table, key) in same {
+            assert_eq!(dev[table][key], prod[table][key], "{table}.{key} differs");
+        }
+        // The service's Ollama is its own instance, not the development one.
+        assert_ne!(dev["ollama"]["url"], prod["ollama"]["url"]);
+    }
 }

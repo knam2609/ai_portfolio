@@ -18,11 +18,11 @@ Nam (Khanh Nam Nguyen, he/him; GitHub `knam2609`, Melbourne, Master's student, M
 ```
 Browser ──HTTPS──> yourname.dev  (Cloudflare Pages, static, strict CSP)
    │  POST /v1/session (Turnstile token) · POST /v1/chat (SSE)
-   └──HTTPS──> api.yourname.dev ─ Cloudflare edge: WAF, rate limiting, Bot Fight Mode
+   └──HTTPS──> api.yourname.dev ─ Cloudflare edge: TLS 1.2+, WAF rate limiting
                     │  Cloudflare Tunnel (outbound-only from the Mac)
                     ▼
         Mac: cloudflared ─> 127.0.0.1:8080  Rust API (service user, launchd)
-                                │  127.0.0.1:11434 only
+                                │  127.0.0.1:11435 only (its own Ollama)
                                 ▼
                              Ollama: gemma4:12b (chat) + nomic-embed-text (embeddings)
 ```
@@ -49,7 +49,8 @@ web/                       # Astro + TS
 tools/                     # Python (uv)
   kb_lint.py build_index.py redteam/ (pytest)
 infra/
-  cloudflared/config.yml  launchd/*.plist  terraform/ (Cloudflare DNS, Pages, WAF, Turnstile)
+  terraform/ (Cloudflare DNS, Pages, tunnel, WAF, Turnstile; tests/ with mock providers)
+  cloudflared/config.yml.in  launchd/*.plist  macos/{install,harden}.sh  README.md (runbook)
 .github/workflows/ci.yml   .pre-commit-config.yaml   AGENTS.md   README.md
 ```
 Both the site's project pages and the bot's index are built from `knowledge/projects/*.md`, so they never drift apart.
@@ -114,13 +115,17 @@ Both the site's project pages and the bot's index are built from `knowledge/proj
 
 ## Infra and hardening of the Mac
 - **Cloudflare (as code with Terraform, which is already installed)**
-  - Register the domain; DNS; Pages project; named tunnel `api` mapped to `http://127.0.0.1:8080`.
-  - One WAF rate-limiting rule on `/v1/*` (free tier), Bot Fight Mode, minimum TLS 1.2, Always HTTPS, Turnstile widget.
+  - Register the domain (by hand, in the dashboard); DNS; DNSSEC; SPF and DMARC records that reject all mail from the domain.
+  - Pages project built by Cloudflare from `main` (GitHub app), with preview deployments off.
+  - A locally managed tunnel: its ingress rules (`api.<domain>` to `http://127.0.0.1:8080`, everything else 404) live in `infra/cloudflared/`, on the Mac, not in the dashboard.
+  - One WAF rate-limiting rule on `/v1/session` and `/v1/chat` (the free tier matches on the path only), minimum TLS 1.2, Always HTTPS, Full (strict) SSL, Turnstile widget.
+  - **Bot Fight Mode stays off** (decided 2026-12-09): on the free plan no rule can exempt the API, its challenges can break the chat's `fetch()` calls for real visitors, and its `__cf_bm` cookie would contradict the privacy page. Turnstile and the two layers of rate limits cover bots.
 - **Mac**
   - A dedicated non-admin macOS user `portfolio` runs `ollama serve`, the API and cloudflared as launchd daemons (`UserName=portfolio`), with automatic restart.
-  - Ollama settings: `OLLAMA_HOST=127.0.0.1`, `OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_QUEUE=8`.
+  - The service runs its own Ollama on `127.0.0.1:11435`, separate from the development one on 11434 (decided 2026-12-09), with a copy of the pinned models: `OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_QUEUE=8`.
+  - Code and config are root-owned under `/usr/local/ai-portfolio`, so the service can't change them. Its secrets and state are in `/Users/portfolio`.
   - Secrets (Turnstile secret, HMAC keys, tunnel credentials) live in files readable only by `portfolio` (0600), never in the repo.
-  - FileVault on; firewall on with stealth mode; automatic security updates; `pmset` set so the machine doesn't sleep on mains power; Ollama and cloudflared kept up to date.
+  - FileVault on; firewall on with stealth mode; automatic security updates; `pmset` set so the machine doesn't sleep on mains power; Ollama and cloudflared kept up to date. `infra/macos/harden.sh` checks all of these.
 - **Toolchain still to install:** `rustup` (stable), `gitleaks`, `wrangler` (optional); Node upgraded from 20 (end of life) to the current LTS.
 
 ## Supply chain and CI (GitHub Actions; actions pinned by commit SHA)

@@ -1,0 +1,19 @@
+# cloudflared's config for the locally managed tunnel (infra/terraform/tunnel.tf).
+# `infra/macos/install.sh config` fills in @TUNNEL_ID@ and @DOMAIN@ from Terraform and
+# installs the result as /usr/local/ai-portfolio/etc/cloudflared.yml (root-owned).
+#
+# The ingress rules live here, on the Mac, not in the Cloudflare dashboard. They are the
+# whole list of what the tunnel can reach: the API, for its own hostname only. Ollama
+# (127.0.0.1:11434 and 11435) and everything else on this machine stay unreachable.
+tunnel: @TUNNEL_ID@
+credentials-file: /Users/portfolio/secrets/tunnel.json
+# Homebrew updates cloudflared (`brew upgrade`), not cloudflared itself.
+no-autoupdate: true
+# Readiness and metrics on loopback only.
+metrics: 127.0.0.1:20241
+
+ingress:
+  - hostname: api.@DOMAIN@
+    service: http://127.0.0.1:8080
+  # Any other hostname routed to this tunnel gets a 404 and reaches nothing.
+  - service: http_status:404

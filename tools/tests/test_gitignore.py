@@ -31,6 +31,9 @@ MUST_BE_IGNORED = [
     "chat.sqlite",
     "infra/terraform/prod.tfvars",
     "infra/terraform/terraform.tfstate",
+    "infra/terraform/terraform.tfstate.backup",
+    "infra/terraform/terraform.tfvars",
+    "infra/terraform/.terraform/providers/registry.terraform.io/x",
 ]
 
 MUST_BE_TRACKABLE = [
@@ -38,6 +41,10 @@ MUST_BE_TRACKABLE = [
     "knowledge/profile.md",
     "knowledge/snapshots/briefly/chat.png",
     "infra/terraform/prod.tfvars.example",
+    "infra/terraform/terraform.tfvars.example",
+    "infra/terraform/.terraform.lock.hcl",
+    "infra/cloudflared/config.yml.in",
+    "api/config/prod.toml.in",
     "tools/kb_lint.py",
 ]
 
