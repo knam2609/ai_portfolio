@@ -10,10 +10,16 @@ pub type HmacSha256 = hmac::Hmac<sha2::Sha256>;
 /// rustls needs a crypto provider before any HTTP client is built, even one that only
 /// talks plain http (Ollama). This crate uses ring: its licences are on the cargo-deny
 /// allowlist, and aws-lc's are not.
+///
+/// rustls 0.23.48 deprecated ring's provider because it has no post-quantum key exchange.
+/// That is accepted here: the only TLS peer is Turnstile's siteverify endpoint, and what
+/// crosses it (the rotatable Turnstile secret and one-time tokens) is not worth recording
+/// now to decrypt years later. Revisit if rustls drops ring.
 pub fn install_crypto_provider() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         // Err means another provider is already installed, which is fine too.
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
 }
