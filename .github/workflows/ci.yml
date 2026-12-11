@@ -26,6 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Two deep, so a pull request's merge commit has its base to compare with.
+          fetch-depth: 2
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: uv sync
@@ -35,6 +37,9 @@ jobs:
       - name: pytest
         run: uv run pytest
       - name: kb_lint (knowledge/ is public-only, AGENTS.md rule 1)
+        # GitHub gives Dependabot's pull requests none of the Actions secrets, so they take
+        # the two steps below instead. Every other run, pushes to main included, runs this.
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
         env:
           # One private term per line. Set it in Settings > Secrets and variables > Actions.
           KB_PRIVATE_TERMS: ${{ secrets.KB_PRIVATE_TERMS }}
@@ -42,6 +47,24 @@ jobs:
           umask 077
           printf '%s\n' "$KB_PRIVATE_TERMS" > "$RUNNER_TEMP/private_terms.txt"
           uv run python tools/kb_lint.py --denylist "$RUNNER_TEMP/private_terms.txt" --require-denylist
+      - name: knowledge/ is unchanged (Dependabot pull request)
+        # Skipping the private terms loses nothing only if knowledge/ is exactly what main
+        # has, and main has passed the full check. The terms are deliberately not copied to
+        # Dependabot's secrets: that would hand them to dependency versions nobody has
+        # reviewed yet.
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        run: |
+          if ! git rev-parse --verify --quiet 'HEAD^2' > /dev/null; then
+            echo "::error::Expected the pull request's merge commit; cannot compare knowledge/ with main"
+            exit 1
+          fi
+          if ! git diff --quiet 'HEAD^1' HEAD -- knowledge/; then
+            echo "::error::This Dependabot pull request changes knowledge/; it needs the full kb_lint"
+            exit 1
+          fi
+      - name: kb_lint without private terms (Dependabot pull request)
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        run: uv run python tools/kb_lint.py
       - name: pip-audit
         run: |
           uv export --frozen --format requirements.txt -o "$RUNNER_TEMP/requirements.txt"

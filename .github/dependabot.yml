@@ -23,6 +23,11 @@ updates:
     groups:
       npm:
         update-types: [minor, patch]
+    ignore:
+      # @astrojs/check 0.9.x accepts only TypeScript 5 or 6 (a peer dependency), so a
+      # TypeScript 7 PR cannot install. Remove this once @astrojs/check supports 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: uv
     directory: /

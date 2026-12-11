@@ -52,7 +52,7 @@ snapshots:                         # optional; files live in snapshots/<slug>/
 ## Checks (`uv run python tools/kb_lint.py`)
 
 - **PII patterns:** email addresses, phone numbers and other long digit runs (9–15 digits), street addresses, IP addresses.
-- **Private denylist:** every term in `private_terms.txt` (gitignored, one per line, `#` comments), case-insensitive. Hits are reported by file, line and term number, never by the text itself, because CI logs may be public. CI reads the list from the `KB_PRIVATE_TERMS` secret.
+- **Private denylist:** every term in `private_terms.txt` (gitignored, one per line, `#` comments), case-insensitive. Hits are reported by file, line and term number, never by the text itself, because CI logs may be public. CI reads the list from the `KB_PRIVATE_TERMS` secret. GitHub gives Dependabot's pull requests no secrets, so on those CI first checks that `knowledge/` is exactly what main has (main has passed the full check), then runs every check but this one.
 - **Hidden text:** zero-width, bidirectional-override and other invisible control characters, which can smuggle instructions to the model.
 - **Raw HTML:** none outside code spans, so nothing here can inject markup into the site.
 - **Frontmatter:** the schema above, on every project file. Every listed snapshot must exist.

@@ -132,7 +132,7 @@ Both the site's project pages and the bot's index are built from `knowledge/proj
 - **Rust:** `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo deny check` (advisories, licences, duplicate crates).
 - **Web:** `npm ci`, `astro check`, `astro build`, `npm audit --omit=dev`. Pages deploys from `main`.
 - **Python:** `uv sync --locked`, `ruff`, `pytest tools/`, `pip-audit`. `kb_lint` fails CI if any PII pattern or denylist term appears in `knowledge/`.
-- **Everywhere:** gitleaks in pre-commit and CI; Dependabot for cargo, npm, pip and actions; lockfiles committed.
+- **Everywhere:** gitleaks in pre-commit and CI; Dependabot (weekly, new releases wait 7 days) for cargo, npm, uv, Terraform and actions; lockfiles committed. Dependabot's pull requests get no secrets, so CI skips the private-terms check on them only after confirming `knowledge/` is unchanged.
 - **The API is not deployed by CI** because it runs on the Mac. `make release` builds the release binary, runs the tests and restarts the launchd daemon.
 
 ## OWASP LLM Top 10 (2025): where each risk is covered
