@@ -94,7 +94,7 @@ Both the site's project pages and the bot's index are built from `knowledge/proj
   - Rows: timestamp, session hash, IP hashed with a keyed hash (key rotated monthly), redacted question and answer, flags (refused, guard_hit, canary), latency, token counts.
   - Redaction ports the scrubber patterns from `minime_llm/src/minime/data/scrub.py:22-103`.
   - A tokio task deletes rows older than 30 days.
-- **Crates:** axum, tokio, tower-http (cors, set-header, trace), reqwest (rustls with the ring provider: aws-lc's OpenSSL licence isn't on the cargo-deny allowlist), serde/serde_json, futures-util, hmac, sha2, regex, unicode-normalization, rusqlite (bundled), tracing (JSON output), wiremock (tests).
+- **Crates:** axum, tokio, tower-http (cors, set-header, trace), reqwest (rustls with the ring provider: aws-lc's OpenSSL licence isn't on the cargo-deny allowlist. rustls 0.23.48 deprecated ring for lacking post-quantum key exchange; accepted, since the only TLS peer is Turnstile's siteverify and nothing sent there is worth decrypting years later), serde/serde_json, futures-util, hmac, sha2, regex, unicode-normalization, rusqlite (bundled), tracing (JSON output), wiremock (tests).
 
 ## Site: Astro + TS
 - **Pages:** Home (pitch and featured projects), Projects (one page per project), About (resume summary and skills), Privacy (what's logged, for how long, the system prompt).
