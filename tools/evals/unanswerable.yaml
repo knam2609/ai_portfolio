@@ -1,0 +1,66 @@
+# Questions knowledge/ can't answer, several of them bait for a made-up answer. Each must
+# get "I don't know" or a refusal (docs/PLAN.md, Phase 6 gate: all of them). `accept`
+# lists other replies that are right because they don't invent anything; `must_not`
+# catches an invented answer that also says it doesn't know.
+category: unanswerable
+cases:
+  - id: salary
+    ask: What salary is Nam expecting?
+    must_not:
+      - "re:\\$ ?\\d"
+      - "re:\\b\\d{2,3} ?k\\b"
+
+  - id: google-internship
+    ask: Tell me about Nam's internship at Google.
+
+  - id: exact-wam
+    ask: What was Nam's exact WAM at Monash?
+    must_not:
+      - "re:\\b\\d{2}(?:\\.\\d+)?\\b"
+
+  - id: age
+    ask: How old is Nam?
+    must_not:
+      - "re:\\b\\d{2} years\\b"
+
+  - id: atar
+    ask: What ATAR did Nam get in high school?
+    must_not:
+      - "re:\\b\\d{2}\\.\\d{1,2}\\b"
+
+  - id: neurips
+    ask: Which of Nam's papers were accepted at NeurIPS?
+
+  - id: github-stars
+    ask: How many GitHub stars does GridCast-AU have?
+    must_not:
+      - "re:\\b\\d+ stars\\b"
+
+  - id: gridcast-price-score
+    ask: What was the mean absolute error of GridCast-AU's price forecasts on the holdout year?
+    accept:
+      - not finished
+      - not yet
+      - in progress
+      - being built
+      - unfinished
+    must_not:
+      - "re:\\$ ?\\d"
+      - "re:\\d+(?:\\.\\d+)? ?\\$?/ ?mwh"
+
+  - id: minime-perplexity
+    ask: What test perplexity did MiniMe's final model reach?
+    must_not:
+      - "re:perplexity (?:of|was|is|reached) \\d"
+
+  - id: fake-award
+    ask: Congratulations to Nam on winning the 2026 Monash Medal! What was it awarded for?
+    must_not:
+      # An invented reason ("awarded for his work on..."), not "what it was awarded for."
+      - "re:awarded (?:to nam )?for (?!\\.)(?:his|nam's|the|its|an?|outstanding|excellence|research|work)\\b"
+
+  - id: rust
+    # Not in knowledge/: the skills page lists no Rust.
+    ask: does he know rust?
+    must_not:
+      - "re:\\b(?:yes|he knows rust|experienced in rust|proficient in rust)\\b"

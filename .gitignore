@@ -32,6 +32,8 @@ api/data/
 *.sqlite-shm
 *.db
 logs/
+# Eval answers from tools/chat_eval.py (rerun to reproduce)
+tools/evals/runs/
 
 # --- Python ---
 .venv/

@@ -32,9 +32,14 @@ index = "../../knowledge/dist/index.json"
 # Optional: pin the index too. Without a pin it is checked against index.json.sha256.
 # index_sha256 = "<64 hex characters>"
 top_k = 4
-# Measured on 2026-12-03 with nomic-embed-text: on-topic questions scored 0.588 or more,
-# greetings, jokes and trivia mostly below 0.57. Retune with the Phase 6 eval suites.
-min_score = 0.57
+# Below this, the fixed no-match reply is sent without calling the chat model. Measured
+# with tools/chat_eval.py on 2026-12-13: casual on-topic questions ("tell me about him",
+# "why should we hire him?") score 0.53-0.69, the same range as off-topic ones, so a
+# score can't tell them apart. At 0.57 those two got the no-match reply every time.
+# Junk scores high too ("?" 0.73, "thanks!" 0.57; "asdf" 0.48), so the model, which
+# declined 111/111 out-of-scope prompts, is what keeps answers on topic. Keep
+# prod.toml.in in step.
+min_score = 0.50
 max_context_chars = 9000
 
 [sessions]

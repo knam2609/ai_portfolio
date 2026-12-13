@@ -9,6 +9,11 @@ loads the index, and it never writes to the index.
 The output is deterministic, with no timestamps and a fixed chunk order, so the same
 knowledge base and embedding model always give a byte-identical index.
 
+Each chunk starts with a header naming whose page it is ("Nam's education — Certification",
+"GridCast-AU, a project by Nam — Results"). Visitors' questions name Nam, and without
+the name a short section such as Certification ranked below long ones that mention him
+often (measured with tools/chat_eval.py on 2026-12-13: rank 15 before, 1 after).
+
 Only the pages are indexed: knowledge/README.md (rules for editors) and the snapshot images
 are not. Chunks name the links a project page has but not their URLs, because the bot may
 only link to project pages (AGENTS.md rule 5).
@@ -55,6 +60,8 @@ HTTP_TIMEOUT_S = 120
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 SKIP_PAGES = {"README.md"}
 ALWAYS_ON = ("profile", "Overview")
+# Who the knowledge base is about, named in every chunk header.
+SUBJECT = "Nam"
 LINK_NAMES = {
     "repo": "GitHub repository",
     "demo": "live demo",
@@ -167,6 +174,10 @@ def chunk_file(path: Path, kind: str) -> list[Chunk]:
     for heading, section in sections:
         pieces.extend((heading, part) for part in _split_long(section))
 
+    if kind == "project":
+        label = f"{title}, a project by {SUBJECT}"
+    else:
+        label = f"{SUBJECT}'s {title[:1].lower()}{title[1:]}"
     chunks: list[Chunk] = []
     for n, (heading, part) in enumerate(pieces):
         chunks.append(
@@ -178,7 +189,7 @@ def chunk_file(path: Path, kind: str) -> list[Chunk]:
                 heading=heading,
                 url=url,
                 always=(slug, heading) == ALWAYS_ON and kind == "page",
-                text=f"{title} — {heading}\n\n{part}",
+                text=f"{label} — {heading}\n\n{part}",
             )
         )
     return chunks
