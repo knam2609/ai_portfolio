@@ -28,6 +28,7 @@ MUST_BE_IGNORED = [
     "knowledge/dist/index.json",
     "knowledge/dist/index.json.sha256",
     "logs/api.log",
+    "tools/evals/runs/20261213T000000Z.json",
     "chat.sqlite",
     "infra/terraform/prod.tfvars",
     "infra/terraform/terraform.tfstate",

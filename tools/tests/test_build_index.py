@@ -79,7 +79,8 @@ def test_page_chunks_by_heading_with_overview(tmp_path):
     kb = make_kb(tmp_path, {"profile.md": PROFILE})
     chunks = build_index.chunk_file(kb / "profile.md", "page")
     assert [(c.heading, c.always) for c in chunks] == [("Overview", True), ("Interests", False)]
-    assert chunks[0].text == "Profile — Overview\n\nSam is an example engineer."
+    # The header names whose page it is, so questions that name Nam find short sections.
+    assert chunks[0].text == "Nam's profile — Overview\n\nSam is an example engineer."
     assert chunks[0].url == "/about"
     assert [c.id for c in chunks] == ["page/profile#0", "page/profile#1"]
 
@@ -90,6 +91,7 @@ def test_project_card_names_links_but_not_urls(tmp_path):
     card = chunks[0]
     assert card.heading == "Overview"
     assert card.url == "/projects/example"
+    assert card.text.startswith("Example Project, a project by Nam — Overview\n\nProject: Example")
     assert "Links on its page: GitHub repository, live demo." in card.text
     assert "Stack: Python, Rust" in card.text
     assert "https://" not in card.text

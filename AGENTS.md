@@ -22,5 +22,6 @@ Rules for anyone working in this repo, human or AI. The design is in [docs/PLAN.
 | api | `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check` | `scripts/dev-secrets.sh` once, then `cargo run` |
 | web | `npm ci && npx astro check && npm test && npm run build && npm run test:dist` | `npm run dev`, or `npm run build && npm run preview` (with the real `_headers`) |
 | tools | `uv run ruff check && uv run ruff format --check && uv run pytest && uv run python tools/kb_lint.py` | `uv run python tools/build_index.py` |
+| eval | `uv run python tools/chat_eval.py` (exit 0 when every launch gate passes) | Start `ollama serve` and the API (`cargo run`, dev config) first |
 | infra | `make test-infra` | First time: [infra/README.md](infra/README.md). Then `make release` |
 | secrets | `gitleaks git .` | |

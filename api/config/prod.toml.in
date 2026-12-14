@@ -33,7 +33,8 @@ num_ctx = 8192
 # Installed by `make release` with its .sha256 file next to it.
 index = "/usr/local/ai-portfolio/share/index.json"
 top_k = 4
-min_score = 0.57
+# Why 0.50: see config/dev.toml.
+min_score = 0.50
 max_context_chars = 9000
 
 [sessions]

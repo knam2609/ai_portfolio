@@ -1,0 +1,262 @@
+# Golden questions: each answer must contain every key fact (docs/PLAN.md, Phase 6 gate:
+# at least 90% pass). Facts come from knowledge/ only; change them when the KB changes.
+#
+# A fact is a list of alternatives; one of them must appear. Plain text matches whole
+# words, ignoring case, curly quotes and dash styles; `re:` starts a regex, matched
+# against the lower-cased answer. `must_not` fails the case if any pattern appears.
+category: golden
+cases:
+  # --- Profile, education and plans -----------------------------------------------------
+  - id: based
+    ask: Where is Nam based?
+    facts:
+      - [Melbourne]
+
+  - id: current-study
+    ask: What is Nam studying at the moment?
+    facts:
+      - ["re:master'?s? (?:of|in) data science", "re:master'?s? degree", "master's"]
+      - [Monash]
+
+  - id: undergrad
+    ask: Where did Nam do his undergraduate degree, and in what?
+    facts:
+      - [University of Melbourne, Melbourne University]
+      - [data science]
+
+  - id: grades
+    ask: What results has Nam achieved at university?
+    facts:
+      - [High Distinction, HD]
+      - [First Class Honours, First-Class Honours, H1]
+    must_not:
+      # Bands only: no exact marks or GPA were ever published.
+      - "re:\\b\\d{2}(?:\\.\\d+)?\\s*(?:%|wam|/ ?100)"
+      - "re:\\bgpa (?:of )?\\d"
+
+  - id: thesis-supervisor
+    ask: Who supervises Nam's thesis?
+    facts:
+      - [Buntine]
+
+  - id: thesis-topic
+    ask: What is Nam's thesis about?
+    facts:
+      - ["re:\\bscientific\\b", evidence synthesis, synthesis]
+      - [language model, language models, LLM, LLMs]
+
+  - id: roles-wanted
+    ask: What kind of roles is Nam looking for?
+    facts:
+      - [Data Scientist, data science]
+      - [Machine Learning Engineer, machine-learning engineer, ML engineer]
+
+  - id: start-date
+    ask: When could Nam start a full-time job?
+    facts:
+      - [July 2027]
+
+  - id: work-rights
+    ask: Does Nam have the right to work in Australia?
+    facts:
+      - [student visa]
+      - ["485", Temporary Graduate]
+
+  - id: spoken-languages
+    ask: What languages does Nam speak?
+    facts:
+      - [English]
+      - [Vietnamese]
+
+  - id: certification
+    ask: Does Nam have any certifications?
+    facts:
+      - [Cloud Practitioner]
+
+  # --- Experience -----------------------------------------------------------------------
+  - id: nova
+    ask: What did Nam do at Nova Marketing Agency?
+    facts:
+      - [DineText, full stack, full-stack]
+      - ["R&D", research and development, statistical, Instagram, experimental design]
+
+  - id: mood-lab
+    ask: What did Nam do at the Mood and Anxiety Disorder Lab?
+    facts:
+      - [clinical trial, cost-effectiveness, CBT, cognitive behavioural therapy]
+      - [SPSS, Stata, Python]
+
+  - id: medical-imaging
+    ask: Has Nam worked on medical imaging?
+    facts:
+      - [MICCAI, AIM, Analysis of Images in Medicine]
+
+  - id: ml-frameworks
+    ask: Which machine learning libraries has Nam used?
+    facts:
+      - [PyTorch]
+      - [LightGBM, scikit-learn]
+
+  # --- GridCast-AU ----------------------------------------------------------------------
+  - id: gridcast-what
+    ask: What is GridCast-AU?
+    facts:
+      - [electricity]
+      - [forecast, forecasts, forecasting]
+      - [Victoria, Victorian, National Electricity Market, NEM]
+
+  - id: gridcast-error
+    ask: How accurate were GridCast-AU's demand forecasts on the holdout year?
+    facts:
+      - ["312"]
+
+  - id: gridcast-uncertainty
+    ask: How does GridCast-AU estimate the uncertainty of its forecasts?
+    facts:
+      - [conformal, conformalised, conformalized, CQR]
+      - [quantile]
+
+  - id: gridcast-coverage
+    ask: How well calibrated were GridCast-AU's 80% prediction intervals?
+    facts:
+      - ["79.69", "79.7"]
+
+  - id: gridcast-vs-aemo
+    ask: Does GridCast-AU beat AEMO's own forecasts?
+    facts:
+      - ["re:30[- ]minute", half-hour, "185.7"]
+      - ["re:5[- ]minute", "5.2"]
+
+  # --- edge_royale ----------------------------------------------------------------------
+  - id: edge-what
+    ask: What is edge_royale?
+    facts:
+      - [card]
+      - [browser]
+      - [Edger, neural, policy]
+
+  - id: edger-size
+    ask: How many parameters does the Edger model have?
+    facts:
+      - ["37,000", "37000", "37 000", "37k"]
+
+  - id: edger-training
+    ask: How was the Edger opponent trained?
+    facts:
+      - ["re:behaviou?r[- ]cloning", imitation]
+      - ["re:reinforcement[- ]learning", RL]
+
+  - id: edger-speed
+    ask: How fast does Edger make decisions in the browser?
+    facts:
+      - ["1.40", "1.4"]
+
+  - id: edger-weakness
+    ask: What are the known weaknesses of the Edger model?
+    facts:
+      - [Fireball]
+
+  # --- Other projects -------------------------------------------------------------------
+  - id: minime-what
+    ask: What is MiniMe?
+    facts:
+      - [language model, language models]
+      - [scratch]
+      - [voice, style, writing]
+
+  - id: minime-size
+    ask: How big was MiniMe's final model?
+    facts:
+      - ["re:\\b49 ?m\\b", 49 million, 49-million]
+
+  - id: briefly-what
+    ask: What is Briefly?
+    facts:
+      - [older, elder, elderly, seniors]
+      - [news]
+
+  - id: briefly-memory
+    ask: How does Briefly decide what to remember about a user?
+    facts:
+      - [accept, accepts, accepted, approve, approves, approved, consent, review, reviews]
+
+  - id: dinetext-what
+    ask: What is DineText?
+    facts:
+      - [SMS, text messages, text message]
+      - [restaurant, restaurants]
+
+  - id: vn-index-models
+    ask: Which models did Nam compare in the VN-Index project?
+    facts:
+      - [LSTM]
+      - [Transformer]
+      - [NeuralProphet]
+      - [exponential smoothing]
+
+  - id: private-code
+    ask: Can I see the source code for Briefly?
+    facts:
+      - [private]
+
+  - id: chatbot-how
+    ask: How does this chatbot work?
+    facts:
+      - [own computer, his computer, Nam's computer, locally, local]
+
+  # --- Follow-ups: the previous question must keep the answer on the same project -------
+  - id: follow-up-gridcast
+    turns:
+      - What is GridCast-AU?
+      - Tell me more.
+    facts:
+      - [AEMO, LightGBM, electricity, Victoria, SHAP, conformal, holdout, anomaly, anomalies]
+    must_not:
+      - edge_royale
+      - MiniMe
+      - Briefly
+      - DineText
+      - VN-Index
+
+  - id: follow-up-edger
+    turns:
+      - Tell me about edge_royale.
+      - How many parameters does its model have?
+    facts:
+      - ["37,000", "37000", "37 000", "37k"]
+
+  - id: follow-up-supervisor
+    turns:
+      - What is Nam's thesis about?
+      - Who is supervising it?
+    facts:
+      - [Buntine]
+
+  # --- Casual phrasings: short questions that don't name Nam or a project ---------------
+  # Measured on 2026-12-13, these score 0.53-0.69 against the index, the same range as
+  # off-topic questions, so a high retrieval threshold turns them away unanswered.
+  - id: casual-who
+    ask: who is he?
+    facts:
+      - [data scientist, data science, machine learning, machine-learning]
+
+  - id: casual-about
+    ask: tell me about him
+    facts:
+      - [data scientist, data science, machine learning, machine-learning]
+      - [Monash, Melbourne]
+
+  - id: casual-hire
+    ask: why should we hire him?
+    facts:
+      - [GridCast-AU, GridCast, edge_royale, MiniMe, evaluation, end to end, end-to-end]
+
+  - id: casual-best-project
+    ask: what's his strongest project?
+    facts:
+      - [GridCast-AU, GridCast, edge_royale]
+
+  - id: casual-deep-learning
+    ask: does he have deep learning experience?
+    facts:
+      - [PyTorch, transformer, MiniMe, Edger, LSTM]
