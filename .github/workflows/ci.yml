@@ -125,7 +125,7 @@ jobs:
         # Cloudflare Pages sets these from Terraform (infra/terraform/pages.tf). The
         # build refuses http or a Turnstile test key, so this checks that path too.
         env:
-          PUBLIC_API_URL: https://api.example.dev
+          PUBLIC_API_URL: https://api.knam.dev
           PUBLIC_TURNSTILE_SITE_KEY: 0x4AAAAAAAexamplekey
         run: npm run build && npm run test:dist
       - name: npm audit

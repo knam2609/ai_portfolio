@@ -16,7 +16,7 @@ import { Window } from 'happy-dom';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { contentSecurityPolicy } from '../../integrations/headers.ts';
-import { loadSiteConfig } from '../../src/site-config.ts';
+import { loadSiteConfig, SITE_ORIGIN } from '../../src/site-config.ts';
 
 const DIST = fileURLToPath(new URL('../../dist', import.meta.url));
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
@@ -124,6 +124,19 @@ describe('page structure and accessibility basics', () => {
       expect(doc.querySelectorAll('h1').length, `${path}: h1 count`).toBe(1);
       expect(doc.querySelector('a.skip-link')?.getAttribute('href'), path).toBe('#main');
       expect(doc.querySelectorAll('main#main').length, path).toBe(1);
+    }
+  });
+
+  it('points canonical and og:url at the page on the real site', () => {
+    for (const { path, doc } of pages) {
+      const canonical = doc.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? '';
+      expect(canonical.startsWith(`${SITE_ORIGIN}/`), `${path}: ${canonical}`).toBe(true);
+      // 404.html is served with status 404 for any missing path, so its canonical
+      // (/404/) is never used; every other page's must be its own URL.
+      if (path !== '/404.html') {
+        expect(canonical, path).toBe(`${SITE_ORIGIN}${path.replace(/index\.html$/, '')}`);
+      }
+      expect(doc.querySelector('meta[property="og:url"]')?.getAttribute('content'), path).toBe(canonical);
     }
   });
 

@@ -12,13 +12,13 @@ Nam (Khanh Nam Nguyen, he/him; GitHub `knam2609`, Melbourne, Master's student, M
 | Offline tooling | Python with uv: knowledge-base lint, index build, red-team eval |
 | Bot scope | Resume & skills, project deep-dives. Everything else is refused politely and the visitor is pointed to the site's links |
 | Chat logs | Redacted transcripts, IPs hashed with a keyed hash (HMAC), auto-deleted after 30 days, notice shown in the UI and on the privacy page |
-| Domain | Buy one through Cloudflare Registrar (placeholder `yourname.dev`). Site on the root, API at `api.` |
+| Domain | `knam.dev`, bought through Cloudflare Registrar. Site on the root, API at `api.` |
 
 ## Architecture
 ```
-Browser ──HTTPS──> yourname.dev  (Cloudflare Pages, static, strict CSP)
+Browser ──HTTPS──> knam.dev  (Cloudflare Pages, static, strict CSP)
    │  POST /v1/session (Turnstile token) · POST /v1/chat (SSE)
-   └──HTTPS──> api.yourname.dev ─ Cloudflare edge: TLS 1.2+, WAF rate limiting
+   └──HTTPS──> api.knam.dev ─ Cloudflare edge: TLS 1.2+, WAF rate limiting
                     │  Cloudflare Tunnel (outbound-only from the Mac)
                     ▼
         Mac: cloudflared ─> 127.0.0.1:8080  Rust API (service user, launchd)
@@ -88,7 +88,7 @@ Both the site's project pages and the bot's index are built from `knowledge/proj
   - A global semaphore allows 2 generations at a time with a queue of 8; beyond that it returns `503 busy`.
   - Request timeout 60 s; total stream cap 90 s.
 - **CORS and headers**
-  - CORS allows only the `https://yourname.dev` origin (plus localhost in dev config), methods GET/POST, headers `content-type, authorization`, no credentials.
+  - CORS allows only the `https://knam.dev` origin (plus localhost in dev config), methods GET/POST, headers `content-type, authorization`, no credentials.
   - Every response sets `nosniff`, `Cache-Control: no-store`, and `Referrer-Policy: no-referrer`.
 - **Audit log**
   - SQLite via `rusqlite`, stored on the FileVault-encrypted disk.
@@ -109,7 +109,7 @@ Both the site's project pages and the bot's index are built from `knowledge/proj
   - **Rendering uses only `textContent` and created DOM nodes, never `innerHTML`**, as in `minime_llm/docs/app.js:313-356`. Source links are checked against the known project slugs.
 - **Offline fallback:** when `/healthz` fails, the widget says the assistant runs on Nam's own computer and is offline, then shows the static FAQ from `knowledge/faq.md`.
 - **`_headers`**
-  - The CSP follows `minime_llm/docs/index.html:6`: `default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src https://api.yourname.dev; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
+  - The CSP follows `minime_llm/docs/index.html:6`: `default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src https://api.knam.dev; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
   - Also HSTS (with preload), `nosniff`, `Referrer-Policy`, and a `Permissions-Policy` that denies everything.
   - No inline scripts: rely on Astro's bundled scripts or its CSP hash support.
   - A test keeps the CSP's `connect-src` in sync with the API URL in config, as `minime_llm/tests/test_showcase.py:84-88` does.
@@ -192,6 +192,6 @@ Both the site's project pages and the bot's index are built from `knowledge/proj
 - **After deploy:**
   - Mozilla Observatory / securityheaders.com score A or better for both hosts.
   - An external port scan of the home IP shows nothing open.
-  - `curl https://api.yourname.dev/healthz` works.
+  - `curl https://api.knam.dev/healthz` works.
   - Putting the Mac to sleep makes the site switch to the offline FAQ.
   - Check that audit rows are redacted and that the purge deletes rows older than 30 days.
