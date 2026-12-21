@@ -8,10 +8,15 @@
  * Like the API's config, a non-loopback API URL makes this a production build, and a
  * production build refuses the development shortcuts: it needs https and a real site key.
  * The CSP's `connect-src` is built from the same value (integrations/headers.ts), so the
- * two can't drift apart.
+ * two can't drift apart. A production API must also be `api.` on the site's own domain
+ * (SITE_ORIGIN): Terraform sets the API URL from infra/terraform/terraform.tfvars, so a
+ * domain changed there and not here fails the build instead of shipping wrong links.
  *
  * Nothing here is secret: the site key and the API URL are public by design.
  */
+
+/** The site's own origin: canonical and og:url links (astro.config.ts `site`). */
+export const SITE_ORIGIN = 'https://knam.dev';
 
 /** Cloudflare's always-pass test site key (pairs with the API's test secret). */
 export const TEST_SITE_KEY = '1x00000000000000000000AA';
@@ -21,7 +26,7 @@ const TEST_KEY_PATTERN = /^[0-9]x0000/;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 export interface SiteConfig {
-  /** The API origin, without a trailing slash, e.g. `https://api.yourname.dev`. */
+  /** The API origin, without a trailing slash, e.g. `https://api.knam.dev`. */
   apiOrigin: string;
   turnstileSiteKey: string;
   /** True when the API is not on this machine. */
@@ -51,6 +56,12 @@ export function loadSiteConfig(env: Record<string, string | undefined>): SiteCon
   const production = !LOOPBACK_HOSTS.has(api.hostname);
   if (production && api.protocol !== 'https:') {
     throw new SiteConfigError(`a production API URL must use https: ${rawApi}`);
+  }
+  const siteApi = `https://api.${new URL(SITE_ORIGIN).hostname}`;
+  if (production && api.origin !== siteApi) {
+    throw new SiteConfigError(
+      `a production API must be ${siteApi} (the site is ${SITE_ORIGIN}): ${rawApi}`,
+    );
   }
 
   const turnstileSiteKey = env.PUBLIC_TURNSTILE_SITE_KEY?.trim() || TEST_SITE_KEY;

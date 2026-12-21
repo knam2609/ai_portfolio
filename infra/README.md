@@ -41,7 +41,7 @@ The service can read its code, config and models but can't change them. Only the
 
 ### 1. Things only you can do
 
-1. **Buy the domain** in the Cloudflare dashboard: Domain Registration, then Register Domains. This creates the zone too. Nothing in this repo buys anything.
+1. **Buy the domain** in the Cloudflare dashboard: Domain Registration, then Register Domains. This creates the zone too. Nothing in this repo buys anything. (Done: `knam.dev`.)
 2. **Install cloudflared**: `brew install cloudflared` (Ollama and Terraform are already installed).
 3. **Let Cloudflare Pages read the repo.** In the dashboard, go to Workers & Pages, Create, Pages, Connect to Git. Install the Cloudflare GitHub app for `knam2609/ai_portfolio` only ("Only select repositories"), then leave the wizard: Terraform creates the project.
 4. **Create an API token** for Terraform: My Profile, API Tokens, Create Custom Token. Give it:

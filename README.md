@@ -2,13 +2,13 @@
 
 My portfolio site, with a chatbot that answers employers' questions about my skills and projects. The chatbot runs on a **local model** on my own computer, and nothing is sent to a third-party AI API.
 
-> Status: **Phase 5, infrastructure.** The knowledge base, the API, its security controls and the site are done (Phases 1-4). The Cloudflare setup (Terraform), the tunnel and the Mac's launchd services are written and tested, and wait for a domain to go live: see [infra/README.md](infra/README.md). Phase 6 is evaluation and launch. See [docs/PLAN.md](docs/PLAN.md) for the full design and build phases.
+> Status: **Phase 6, launch.** The knowledge base, the API, its security controls, the site, the infrastructure and the evaluation are done (Phases 1-6). The domain is `knam.dev`; going live follows [infra/README.md](infra/README.md). See [docs/PLAN.md](docs/PLAN.md) for the full design and build phases.
 
 ## Architecture
 
 ```
-Browser ──> yourname.dev            static Astro site on Cloudflare Pages (strict CSP)
-        └─> api.yourname.dev        Cloudflare edge (WAF, rate limiting, Turnstile)
+Browser ──> knam.dev                static Astro site on Cloudflare Pages (strict CSP)
+        └─> api.knam.dev            Cloudflare edge (WAF, rate limiting, Turnstile)
                  │ Cloudflare Tunnel (outbound-only, no open ports)
                  ▼
             Rust/Axum chat API  ──>  Ollama (gemma4:12b + nomic-embed-text), both on 127.0.0.1

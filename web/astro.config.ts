@@ -3,13 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 
 import { securityHeadersIntegration } from './integrations/headers.ts';
-import { siteConfig } from './src/site-config.ts';
+import { SITE_ORIGIN, siteConfig } from './src/site-config.ts';
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
-  // Placeholder until the domain is bought (docs/PLAN.md, Phase 5).
-  site: 'https://yourname.dev',
+  site: SITE_ORIGIN,
   output: 'static',
   trailingSlash: 'ignore',
   build: {
