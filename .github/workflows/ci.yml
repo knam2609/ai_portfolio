@@ -65,10 +65,13 @@ jobs:
       - name: kb_lint without private terms (Dependabot pull request)
         if: github.event.pull_request.user.login == 'dependabot[bot]'
         run: uv run python tools/kb_lint.py
+      # CVE-2026-137940 is a crash in Pillow's ImageMath, which nothing here uses
+      # (tools/tests/test_ci.py checks). No release fixes it yet: remove the exception
+      # once there is a Pillow newer than 13.0.0.
       - name: pip-audit
         run: |
           uv export --frozen --format requirements.txt -o "$RUNNER_TEMP/requirements.txt"
-          uvx pip-audit --strict --disable-pip -r "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit --strict --disable-pip --ignore-vuln CVE-2026-137940 -r "$RUNNER_TEMP/requirements.txt"
 
   api:
     name: api (fmt, clippy, test, cargo-deny)
