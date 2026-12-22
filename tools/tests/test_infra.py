@@ -8,6 +8,8 @@ rule 6) or run as anyone but the `portfolio` user.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import plistlib
 import re
 import shutil
@@ -208,3 +210,77 @@ def test_root_never_writes_into_a_directory_the_service_owns():
         text,
     )
     assert 'chown -R root:wheel "$MODELS"' in text
+
+
+def copy_model(tmp_path: Path, name: str, digest: str) -> subprocess.CompletedProcess[str]:
+    """Run install.sh's own copy_model on throwaway stores. Only `install -o root` is
+    replaced (it needs root): the stand-in makes the same directories."""
+    text = INSTALL.read_text()
+    functions = [
+        re.search(rf"^{fn}\(\) {{.*?^}}$", text, re.MULTILINE | re.DOTALL).group(0)
+        for fn in ("die", "say", "copy_model")
+    ]
+    script = "\n".join(
+        [
+            "set -eu",
+            'install() { shift 7; mkdir -p "$@"; }',  # install -d -o root -g wheel -m 755
+            *functions,
+            'CALLER_MODELS=$1 MODELS=$2; copy_model "$3" "$4"',
+        ]
+    )
+    args = [str(tmp_path / "caller"), str(tmp_path / "service"), name, digest]
+    return subprocess.run(  # noqa: S603
+        ["/bin/sh", "-c", script, "install.sh", *args], capture_output=True, text=True, check=False
+    )
+
+
+def put(path: Path, content: bytes) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+    return hashlib.sha256(content).hexdigest()
+
+
+def store_with_gemma(tmp_path: Path, listed_digest: str | None = None) -> str:
+    """A caller's store laid out like Ollama 0.40's: the upstream manifest is a blob, the
+    local manifest names it as a layer, and manifests-v2 lists it by digest."""
+    caller = tmp_path / "caller"
+    upstream = b'{"upstream": true}'
+    pinned = hashlib.sha256(upstream).hexdigest()
+    put(caller / "blobs" / f"sha256-{pinned}", upstream)
+    local = json.dumps({"layers": [{"digest": f"sha256:{pinned}"}]}).encode()
+    put(caller / "manifests/registry.ollama.ai/library/gemma4/12b", local)
+    builds = [{"digest": f"sha256:{'0' * 64}"}, {"digest": f"sha256:{listed_digest or pinned}"}]
+    listing = json.dumps({"manifests": builds}).encode()
+    put(caller / "manifests-v2/ollama.com/library/gemma4/12b", listing)
+    return pinned
+
+
+def test_model_copy_includes_the_manifest_that_gives_the_pinned_digest(tmp_path: Path):
+    digest = store_with_gemma(tmp_path)
+    result = copy_model(tmp_path, "gemma4:12b", digest)
+    assert result.returncode == 0, result.stderr
+    for rel in (
+        f"blobs/sha256-{digest}",
+        "manifests/registry.ollama.ai/library/gemma4/12b",
+        "manifests-v2/ollama.com/library/gemma4/12b",
+    ):
+        copied = tmp_path / "service" / rel
+        assert copied.read_bytes() == (tmp_path / "caller" / rel).read_bytes(), rel
+
+
+def test_model_copy_always_leaves_a_v2_folder(tmp_path: Path):
+    """The store is read-only to Ollama, which fails every request if it can't create it."""
+    manifest = tmp_path / "caller/manifests/registry.ollama.ai/library/nomic-embed-text/latest"
+    digest = put(manifest, b'{"layers": []}')
+    # An empty layer list has no blobs to find, and grep's "no match" must not stop the copy.
+    result = copy_model(tmp_path, "nomic-embed-text:latest", digest)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "service/manifests-v2").is_dir()
+
+
+def test_model_copy_refuses_a_listing_without_the_pinned_build(tmp_path: Path):
+    digest = store_with_gemma(tmp_path, listed_digest="f" * 64)
+    result = copy_model(tmp_path, "gemma4:12b", digest)
+    assert result.returncode != 0
+    assert "does not list the build the API pins" in result.stderr
+    assert not (tmp_path / "service").exists()
