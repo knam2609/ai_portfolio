@@ -89,7 +89,7 @@ Both the site's project pages and the bot's index are built from `knowledge/proj
   - Request timeout 60 s; total stream cap 90 s.
 - **CORS and headers**
   - CORS allows only the `https://knam.dev` origin (plus localhost in dev config), methods GET/POST, headers `content-type, authorization`, no credentials.
-  - Every response sets `nosniff`, `Cache-Control: no-store`, and `Referrer-Policy: no-referrer`.
+  - Every response sets `nosniff`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, and a `Permissions-Policy` that denies browser features.
 - **Audit log**
   - SQLite via `rusqlite`, stored on the FileVault-encrypted disk.
   - Rows: timestamp, session hash, IP hashed with a keyed hash (key rotated monthly), redacted question and answer, flags (refused, guard_hit, canary), latency, token counts.

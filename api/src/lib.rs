@@ -40,9 +40,10 @@ pub use state::{AppState, StartupError, startup};
 pub const MAX_BODY_BYTES: usize = 4 * 1024;
 
 /// Headers on every response, errors included. The API serves JSON and event streams
-/// only, so the CSP forbids everything. HSTS matters only once Cloudflare serves the API
+/// only, so the CSP forbids everything and Permissions-Policy only matters if a browser
+/// ever shows a reply as a page. HSTS matters only once Cloudflare serves the API
 /// over https (browsers ignore it on plain http, as in development).
-const SECURITY_HEADERS: [(HeaderName, &str); 5] = [
+const SECURITY_HEADERS: [(HeaderName, &str); 6] = [
     (
         header::STRICT_TRANSPORT_SECURITY,
         "max-age=63072000; includeSubDomains",
@@ -53,6 +54,10 @@ const SECURITY_HEADERS: [(HeaderName, &str); 5] = [
     (
         header::CONTENT_SECURITY_POLICY,
         "default-src 'none'; frame-ancestors 'none'",
+    ),
+    (
+        HeaderName::from_static("permissions-policy"),
+        "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
     ),
 ];
 

@@ -1280,6 +1280,11 @@ async fn every_response_carries_the_security_headers() {
         assert_eq!(headers[header::CACHE_CONTROL], "no-store", "{status}");
         assert_eq!(headers[header::REFERRER_POLICY], "no-referrer", "{status}");
         assert_eq!(
+            headers["permissions-policy"],
+            "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
+            "{status}"
+        );
+        assert_eq!(
             headers[header::CONTENT_SECURITY_POLICY],
             "default-src 'none'; frame-ancestors 'none'",
             "{status}"

@@ -1,5 +1,5 @@
 ---
-title: Comparability-Aware Scientific Synthesis with LLMs (Master's thesis)
+title: Nam's thesis (Comparability-Aware Scientific Synthesis with LLMs)
 summary: Nam's Master's thesis at Monash University, supervised by Professor Wray Buntine. It studies how large language models can combine evidence from several scientific papers without overstating it, by comparing results only when the studies are comparable.
 stack: [Python, Large language models, Evaluation design, NLP]
 links: {}
