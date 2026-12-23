@@ -87,7 +87,7 @@ The site goes live on the first push to `main` after the Pages project exists. Y
 - `curl https://api.<domain>/healthz` returns `{"ok":true,"model_ready":true}`.
 - The site loads, and the chat answers with sources. Turnstile runs only when the chat opens.
 - `OLLAMA_HOST=127.0.0.1:11435 ollama ps`, after one question, shows the model on the GPU. If it says CPU, the daemon can't use the GPU, and answers will be too slow: fix how Ollama runs before going live.
-- `sudo grep -i 'permission denied' /Users/portfolio/logs/ollama.log` finds nothing. The service's model store is read-only on purpose: if Ollama turns out to need to write there, that shows up here first.
+- `curl http://127.0.0.1:11435/api/tags` lists both models. The service's model store is read-only on purpose: if an Ollama update needs to write there, this returns the error (Ollama doesn't log it) and the API won't start. Check it after every `brew upgrade ollama`. (0.40 needs a `manifests-v2` folder, which `install.sh models` creates.)
 - `infra/macos/harden.sh` reports nothing to fix.
 - `sudo infra/macos/install.sh stop`: the site switches to its offline FAQ. `sudo infra/macos/install.sh services` brings it back.
 - Phase 6 adds the external checks: Observatory and securityheaders.com for both hosts, a port scan of the home IP, and the red-team and golden-QA suites against the live API.

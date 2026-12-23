@@ -119,6 +119,10 @@ run "site_and_turnstile" {
     error_message = "preview deployments would publish unreviewed branches"
   }
   assert {
+    condition     = cloudflare_pages_project.site.deployment_configs.preview.fail_open == cloudflare_pages_project.site.deployment_configs.production.fail_open
+    error_message = "Cloudflare refuses a project whose fail_open differs between production and preview"
+  }
+  assert {
     condition     = cloudflare_pages_project.site.deployment_configs.production.env_vars["PUBLIC_API_URL"].value == "https://api.example.dev"
     error_message = "the site is built against the wrong API"
   }

@@ -190,6 +190,12 @@ pinned() {
 # here. The API repeats the check against the service's Ollama at every start, and
 # refuses to run on a mismatch.
 #
+# Newer versions of Ollama keep a second, small manifest for some models under
+# manifests-v2/, listing the builds of the model by digest. It is copied too: without it
+# Ollama reports the local manifest's own hash for gemma4, not the pinned digest. The
+# folder must exist even when it is empty, because Ollama creates it if it is missing and
+# fails every request when it can't.
+#
 # The service's store is root-owned and read-only to it (Ollama runs with
 # OLLAMA_NOPRUNE=1), so a compromised service can't change the model it serves. On APFS
 # `cp -c` clones the blobs: the copy takes no extra disk space.
@@ -208,8 +214,14 @@ copy_model() { # name digest
     actual=$(shasum -a 256 "$src" | awk '{print $1}')
     [ "$actual" = "$digest" ] || grep -q "\"sha256:$digest\"" "$src" ||
         die "$name in $CALLER_MODELS is not the build the API pins ($digest, api/config/*.toml)"
+    list=manifests-v2/ollama.com/${rel#manifests/registry.ollama.ai/}
+    if [ -f "$CALLER_MODELS/$list" ]; then
+        grep -q "\"sha256:$digest\"" "$CALLER_MODELS/$list" ||
+            die "$CALLER_MODELS/$list does not list the build the API pins ($digest)"
+    fi
 
-    install -d -o root -g wheel -m 755 "$MODELS/blobs" "$(dirname "$MODELS/$rel")"
+    install -d -o root -g wheel -m 755 "$MODELS/blobs" "$MODELS/manifests-v2" \
+        "$(dirname "$MODELS/$rel")"
     blobs=$(grep -Eo 'sha256:[0-9a-f]{64}' "$src" | sort -u)
     for blob in $blobs; do
         file=blobs/sha256-${blob#sha256:}
@@ -218,6 +230,10 @@ copy_model() { # name digest
             cp "$CALLER_MODELS/$file" "$MODELS/$file"
     done
     cp "$src" "$MODELS/$rel"
+    if [ -f "$CALLER_MODELS/$list" ]; then
+        install -d -o root -g wheel -m 755 "$(dirname "$MODELS/$list")"
+        cp "$CALLER_MODELS/$list" "$MODELS/$list"
+    fi
     say "copied $name (digest ${digest%"${digest#????????????}"})"
 }
 

@@ -74,6 +74,16 @@ def test_no_check_is_allowed_to_fail_quietly():
             assert "continue-on-error" not in step, (name, step.get("name"))
 
 
+def test_pip_audit_ignores_one_advisory_and_the_code_it_is_about_is_never_used():
+    """CVE-2026-137940 needs ImageMath. If a tool starts using it, the exception must go."""
+    words = named("pip-audit")["run"].split()
+    ignored = [words[i + 1] for i, word in enumerate(words) if word.startswith("--ignore")]
+    assert ignored == ["CVE-2026-137940"]
+    scripts = [p for p in (REPO / "tools").rglob("*.py") if p != Path(__file__).resolve()]
+    assert REPO / "tools" / "clean_image.py" in scripts
+    assert [p.name for p in scripts if "ImageMath" in p.read_text()] == []
+
+
 def test_checkout_keeps_the_merge_commits_base():
     checkout = tools_steps()[0]
     assert checkout["uses"].startswith("actions/checkout@")

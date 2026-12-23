@@ -28,8 +28,15 @@ resource "cloudflare_pages_project" "site" {
     }
   }
 
+  # fail_open only matters to Pages Functions, which this site has none of, but Cloudflare
+  # refuses the project unless both environments are set to the same value. The preview
+  # block exists only for that: preview deployments are off (above).
   deployment_configs = {
+    preview = {
+      fail_open = true
+    }
     production = {
+      fail_open = true
       # Public values only (web/src/site-config.ts): the build refuses a non-https API
       # URL or a Turnstile test key, and bakes both into the CSP and the widget.
       env_vars = {
