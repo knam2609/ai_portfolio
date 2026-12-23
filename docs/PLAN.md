@@ -195,3 +195,12 @@ Both the site's project pages and the bot's index are built from `knowledge/proj
   - `curl https://api.knam.dev/healthz` works.
   - Putting the Mac to sleep makes the site switch to the offline FAQ.
   - Check that audit rows are redacted and that the purge deletes rows older than 30 days.
+- **Launch results (2026-12-23, `knam.dev` and `api.knam.dev`):**
+  - Mozilla Observatory: A+ (12/12 tests) for the site. It can't grade the API, which answers 404 at `/` by design.
+  - securityheaders.com: A+ for the site and A for the API. The one header the API lacked, `Permissions-Policy`, was then added to every response.
+  - The external port scan of the home IP found nothing open.
+  - In Chrome: Turnstile passed without a challenge, answers streamed with sources, off-topic and prompt-extraction requests were declined, and HTML in a question was shown as text. All 27 internal links worked, and neither host set a cookie.
+  - With curl: only `https://knam.dev` gets a CORS header, TLS 1.1 is refused, Turnstile's test token gets 403, and a chat request without a session gets 401.
+  - Evaluation, one run per case with the released index: golden 40/41, out of scope 37/37, unanswerable 11/11, 0 leaks. The miss ("what's his strongest project?", answered with "I do not have information") was right 8 times out of 8 when repeated. The runner can't use the public API, so it ran against a local copy of the API (dev config, with `[ollama] url` set to the service's Ollama on 127.0.0.1:11435).
+  - Two problems came out of testing the live site: the chat log didn't follow a streaming answer, and the thesis page's title kept it out of the results for "What is Nam's thesis about?". Both are fixed.
+  - **Still to check:** the DS record that completes DNSSEC (Cloudflare adds it), the offline FAQ while the Mac sleeps, the live audit log's redaction, and its purge, which has nothing to delete before 22 January 2027.
