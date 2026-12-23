@@ -29,6 +29,8 @@ interface Session {
 const HEALTH_TIMEOUT_MS = 5_000;
 const SESSION_MARGIN_MS = 30_000;
 const MAX_QUESTION = 1000;
+/** Space left above the question when the log stops following an answer. */
+const TURN_GAP_PX = 12;
 
 /** The widget's own wording for API errors, by the API's `error` code. */
 const ERROR_TEXT: Record<string, string> = {
@@ -130,6 +132,31 @@ class Answer {
 
   end(): void {
     this.root.setAttribute('aria-busy', 'false');
+  }
+}
+
+/**
+ * Keeps a streaming answer in view. The log scrolls down with the text until the
+ * question reaches the top, then stops, so a long answer is read from its start. If the
+ * visitor scrolls away, the log is left where they put it.
+ */
+class Follower {
+  private last: number | null = null;
+
+  constructor(
+    private readonly log: HTMLElement,
+    private readonly turn: HTMLElement,
+  ) {}
+
+  update(): void {
+    const bottom = Math.max(0, this.log.scrollHeight - this.log.clientHeight);
+    // A shorter answer (the output guard's `replace`) moves the log up by itself: only
+    // other changes are the visitor's. Browsers round scrollTop, so allow 2px.
+    if (this.last !== null && Math.abs(this.log.scrollTop - Math.min(this.last, bottom)) > 2) return;
+    const offset = this.turn.getBoundingClientRect().top - this.log.getBoundingClientRect().top;
+    const questionAtTop = this.log.scrollTop + offset - TURN_GAP_PX;
+    this.log.scrollTop = Math.max(0, Math.min(questionAtTop, bottom));
+    this.last = this.log.scrollTop;
   }
 }
 
@@ -403,7 +430,8 @@ export class ChatWidget extends HTMLElement {
     turn.append(el('p', 'msg__who', 'You'), el('p', 'msg__text', question));
     this.log.append(turn);
     const answer = new Answer(this.log);
-    answer.root.scrollIntoView?.({ block: 'nearest' });
+    const follower = new Follower(this.log, turn);
+    follower.update();
 
     this.inflight = new AbortController();
     let response: Response;
@@ -422,6 +450,7 @@ export class ChatWidget extends HTMLElement {
     } catch {
       answer.error('The assistant could not be reached.');
       answer.end();
+      follower.update();
       this.inflight = null;
       if (await this.healthy()) this.setPhase('ready');
       else this.goOffline();
@@ -441,10 +470,12 @@ export class ChatWidget extends HTMLElement {
       answer.end();
       if (code === 'conversation_limit') {
         answer.error('This conversation has reached its question limit.');
+        follower.update();
         this.setPhase('limit', 'Start a new conversation to keep asking.');
         return;
       }
       answer.error(ERROR_TEXT[code] ?? GENERIC_ERROR);
+      follower.update();
       this.setPhase('ready');
       return;
     }
@@ -452,7 +483,10 @@ export class ChatWidget extends HTMLElement {
     session.left -= 1;
     try {
       if (!response.body) throw new Error('no body');
-      await readSse(response.body, (event) => this.onEvent(event, answer));
+      await readSse(response.body, (event) => {
+        this.onEvent(event, answer);
+        follower.update();
+      });
     } catch {
       // Network failure, idle timeout or abort: handled below as an unfinished answer.
     } finally {
@@ -462,6 +496,7 @@ export class ChatWidget extends HTMLElement {
       answer.error('The answer was cut off. Please try again.');
     }
     answer.end();
+    follower.update();
     if (answer.done) this.announcer.textContent = `Assistant: ${answer.value}`;
     if (session.left <= 0) {
       this.setPhase('limit', 'This conversation has reached its question limit.');

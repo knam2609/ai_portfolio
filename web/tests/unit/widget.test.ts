@@ -127,6 +127,41 @@ async function ask(text: string) {
   await vi.waitFor(() => expect(['ready', 'limit']).toContain(q('chat-widget').dataset.phase));
 }
 
+/** A chat reply whose events the test sends one at a time. */
+function liveResponse() {
+  const encoder = new TextEncoder();
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({ start: (c) => void (controller = c) });
+  return {
+    response: new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+    push: (...events: [string, unknown][]) => controller.enqueue(encoder.encode(sse(...events))),
+    close: () => controller.close(),
+  };
+}
+
+/**
+ * happy-dom has no layout, so give the log one: 300px high, with the question 400px down
+ * and an answer that grows by 1px per character. Like a browser, scrollTop is clamped.
+ */
+function fakeLayout(): HTMLElement {
+  const log = q('[data-ref="log"]');
+  let top = 0;
+  const height = () => 500 + (lastAnswer()?.querySelector('.msg__text')?.textContent?.length ?? 0);
+  const clamp = (y: number) => Math.min(Math.max(0, y), height() - 300);
+  Object.defineProperties(log, {
+    clientHeight: { get: () => 300 },
+    scrollHeight: { get: height },
+    scrollTop: { get: () => (top = clamp(top)), set: (y: number) => void (top = clamp(y)) },
+  });
+  const rect = HTMLElement.prototype.getBoundingClientRect;
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    if (this === log) return new DOMRect(0, 0, 400, 300);
+    if (this.classList.contains('msg--you')) return new DOMRect(0, 400 - log.scrollTop, 400, 50);
+    return rect.call(this);
+  });
+  return log;
+}
+
 const answers = () => [...document.querySelectorAll('.msg--bot')] as HTMLElement[];
 const lastAnswer = () => answers().at(-1) as HTMLElement;
 
@@ -137,6 +172,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   delete window.turnstile;
   document.body.innerHTML = '';
 });
@@ -270,6 +306,58 @@ describe('chat widget', () => {
       'The answer took too long. Please try a shorter question.',
     );
     expect(q('chat-widget').dataset.phase).toBe('ready');
+  });
+
+  it('scrolls with the answer until the question reaches the top', async () => {
+    fakeTurnstile();
+    const live = liveResponse();
+    fakeApi({ chat: [() => live.response] });
+    await openReady();
+    const log = fakeLayout();
+    const done = ask('hi');
+    await vi.waitFor(() => expect(log.scrollTop).toBe(200)); // the end of the empty answer
+    live.push(['delta', { text: 'a'.repeat(100) }]);
+    await vi.waitFor(() => expect(log.scrollTop).toBe(300)); // still at the end
+    live.push(['delta', { text: 'b'.repeat(1000) }]);
+    await vi.waitFor(() => expect(log.scrollTop).toBe(388)); // the question, 12px from the top
+    live.push(['delta', { text: 'c'.repeat(1000) }], ['sources', { sources: [] }], ['done', {}]);
+    live.close();
+    await done;
+    expect(lastAnswer().querySelector('.msg__text')?.textContent).toHaveLength(2100);
+    expect(log.scrollTop).toBe(388);
+  });
+
+  it('stops following the answer once the visitor scrolls', async () => {
+    fakeTurnstile();
+    const live = liveResponse();
+    fakeApi({ chat: [() => live.response] });
+    await openReady();
+    const log = fakeLayout();
+    const done = ask('hi');
+    live.push(['delta', { text: 'a'.repeat(100) }]);
+    await vi.waitFor(() => expect(log.scrollTop).toBe(300));
+    log.scrollTop = 40;
+    live.push(['delta', { text: 'b'.repeat(1000) }], ['sources', { sources: [] }], ['done', {}]);
+    live.close();
+    await done;
+    expect(log.scrollTop).toBe(40);
+  });
+
+  it('keeps following when the output guard replaces the text with a shorter one', async () => {
+    fakeTurnstile();
+    const live = liveResponse();
+    fakeApi({ chat: [() => live.response] });
+    await openReady();
+    const log = fakeLayout();
+    const done = ask('hi');
+    live.push(['delta', { text: 'a'.repeat(150) }]);
+    await vi.waitFor(() => expect(log.scrollTop).toBe(350));
+    live.push(['replace', { text: 'b'.repeat(20) }]);
+    await vi.waitFor(() => expect(log.scrollTop).toBe(220));
+    live.push(['delta', { text: 'c'.repeat(100) }], ['sources', { sources: [] }], ['done', {}]);
+    live.close();
+    await done;
+    expect(log.scrollTop).toBe(320);
   });
 
   it('says when an answer is cut off without a done event', async () => {
