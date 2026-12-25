@@ -21,6 +21,14 @@ Forecasting and evaluation.
 
 PROJECT = """---
 title: Example Project
+tagline: A short example.
+highlights:
+  - value: "1"
+    label: first
+  - value: "2"
+    label: second
+  - value: "3"
+    label: third
 summary: An example project.
 stack: [Python, Rust]
 links:

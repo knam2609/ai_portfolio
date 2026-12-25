@@ -1,13 +1,22 @@
 ---
 import { getCollection, getEntry, render } from 'astro:content';
 
+import Fold from '../components/Fold.astro';
 import Base from '../layouts/Base.astro';
 import { siteConfig } from '../site-config.ts';
 
-const sections = (await getCollection('about')).sort((a, b) => a.data.order - b.data.order);
-const rendered = await Promise.all(
-  sections.map(async (entry) => ({ entry, Content: (await render(entry)).Content })),
+const entries = await Promise.all(
+  (await getCollection('about'))
+    .sort((a, b) => a.data.order - b.data.order)
+    .map(async (entry) => ({ ...entry.data, Content: (await render(entry)).Content })),
 );
+const on = (page: string) => entries.filter((e) => e.page === page);
+const intros = (page: string) => on(page).filter((e) => e.kind === 'intro');
+const pageTitle = (page: string) => on(page)[0]?.title ?? page;
+
+const skillGroups = [...new Set(on('skills').flatMap((e) => e.group ?? []))];
+const otherSkills = on('skills').filter((e) => e.kind === 'section');
+
 const faq = await getEntry('faq', 'faq');
 if (!faq) throw new Error('knowledge/faq.md is missing');
 ---
@@ -20,32 +29,100 @@ if (!faq) throw new Error('knowledge/faq.md is missing');
   <div class="page-head">
     <h1>About Nam</h1>
     <p class="lede">
-      Experience, education and skills. For anything else, use
-      <a href={siteConfig.linkedin} rel="me">LinkedIn</a> or
+      Open anything for the detail, or find Nam on
+      <a href={siteConfig.linkedin} rel="me">LinkedIn</a> and
       <a href={siteConfig.github} rel="me">GitHub</a>.
     </p>
+    {
+      on('profile').map(({ Content }) => (
+        <Fold heading={pageTitle('profile')} headingLevel={2}>
+          <Content />
+        </Fold>
+      ))
+    }
   </div>
 
   {
-    rendered.map(({ entry, Content }) => (
-      <section class="section prose" aria-labelledby={`about-${entry.id}`}>
-        <h2 id={`about-${entry.id}`}>{entry.data.title}</h2>
-        <Content />
+    ['experience', 'education'].map((page) => (
+      <section class="section" aria-labelledby={`about-${page}`}>
+        <h2 id={`about-${page}`}>{pageTitle(page)}</h2>
+        {intros(page).map(({ Content }) => (
+          <div class="muted prose">
+            <Content />
+          </div>
+        ))}
+        <ol class="timeline">
+          {on(page)
+            .filter((e) => e.kind !== 'intro')
+            .map(({ heading, note, short, Content }) => (
+              <li>
+                {short ? (
+                  <div class="timeline__short prose">
+                    <h3>{heading}</h3>
+                    <Content />
+                  </div>
+                ) : (
+                  <Fold heading={heading} note={note}>
+                    <Content />
+                  </Fold>
+                )}
+              </li>
+            ))}
+        </ol>
       </section>
     ))
   }
 
-  <section class="section prose" aria-labelledby="about-faq">
-    <h2 id="about-faq">{faq.data.title}</h2>
+  <section class="section" aria-labelledby="about-skills">
+    <h2 id="about-skills">{pageTitle('skills')}</h2>
     {
-      faq.data.items.map((item) => (
-        <>
-          <h3>{item.question}</h3>
-          {item.answer.map((p) => (
-            <p>{p}</p>
-          ))}
-        </>
+      intros('skills').map(({ Content }) => (
+        <div class="muted prose">
+          <Content />
+        </div>
       ))
     }
+    {
+      skillGroups.map((group) => (
+        <div class="skills">
+          <h3 class="skills__group">{group}</h3>
+          <div class="skills__list">
+            {on('skills')
+              .filter((e) => e.group === group)
+              .map(({ heading, Content }) => (
+                <details class="skill" name="skills">
+                  <summary class="skill__name">{heading}</summary>
+                  <div class="skill__body prose">
+                    <Content />
+                  </div>
+                </details>
+              ))}
+          </div>
+        </div>
+      ))
+    }
+    {
+      otherSkills.map(({ heading, Content }) => (
+        <div class="skills prose">
+          <h3 class="skills__group">{heading}</h3>
+          <Content />
+        </div>
+      ))
+    }
+  </section>
+
+  <section class="section" aria-labelledby="about-faq">
+    <h2 id="about-faq">{faq.data.title}</h2>
+    <div class="folds">
+      {
+        faq.data.items.map((item) => (
+          <Fold heading={item.question}>
+            {item.answer.map((p) => (
+              <p>{p}</p>
+            ))}
+          </Fold>
+        ))
+      }
+    </div>
   </section>
 </Base>

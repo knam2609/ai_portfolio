@@ -1,0 +1,23 @@
+---
+/** A heading that opens to show more: native <details>, so it needs no script. */
+interface Props {
+  heading: string;
+  note?: string | undefined;
+  headingLevel?: 2 | 3;
+  id?: string;
+  /** Folds that share a name close each other. */
+  name?: string;
+  class?: string;
+}
+
+const { heading, note, headingLevel = 3, id, name, class: extra } = Astro.props;
+const Heading = `h${headingLevel}` as 'h2' | 'h3';
+---
+
+<details class:list={['fold', extra]} name={name}>
+  <summary class="fold__summary">
+    <Heading class="fold__heading" id={id}>{heading}</Heading>
+    {note && <span class="fold__note">{note}</span>}
+  </summary>
+  <div class="fold__body prose"><slot /></div>
+</details>

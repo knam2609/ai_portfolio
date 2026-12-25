@@ -31,7 +31,11 @@ The file name is the slug (`[a-z0-9-]+`). It becomes the page URL `/projects/<sl
 
 ```yaml
 title: GridCast-AU                 # required
-summary: One or two sentences.     # required; used on cards and in the bot's index
+summary: One or two sentences.     # required; opens the write-up, and used in the bot's index
+tagline: One short line.           # required, at most 90 characters; the card and page intro
+highlights:                        # required, exactly 3; shown large on the project page
+  - value: "37%"                   #   quoted, at most 12 characters
+    label: What the number means.  #   at most 80 characters; the write-up must say it too
 stack: [Python, PostgreSQL]        # required, non-empty list
 links:                             # required map; may be {} (e.g. private repo)
   repo: https://github.com/...     #   allowed keys: repo, demo, page, play

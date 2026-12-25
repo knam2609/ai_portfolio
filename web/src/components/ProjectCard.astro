@@ -30,9 +30,9 @@ const href = `/projects/${project.id}/`;
   }
   <div class="card__body">
     <Heading class="card__title"><a href={href}>{project.data.title}</a></Heading>
-    <p class="card__summary">{project.data.summary}</p>
+    <p class="card__summary">{project.data.tagline}</p>
     <ul class="chips" aria-label="Stack">
-      {project.data.stack.slice(0, 6).map((tech) => <li>{tech}</li>)}
+      {project.data.stack.slice(0, 4).map((tech) => <li>{tech}</li>)}
     </ul>
   </div>
 </article>

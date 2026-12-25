@@ -11,6 +11,7 @@ import { defineCollection } from 'astro:content';
 import { glob, type Loader } from 'astro/loaders';
 import { z } from 'astro/zod';
 
+import { linkProjects, parseAbout } from './lib/about.ts';
 import { parseFaq } from './lib/faq.ts';
 
 /** A link value in project frontmatter: an https URL or a site path. */
@@ -25,6 +26,11 @@ const projects = defineCollection({
   schema: z
     .object({
       title: z.string().min(1),
+      /** The short copy a visitor sees first; kb_lint has the same limits. */
+      tagline: z.string().min(1).max(90),
+      highlights: z
+        .array(z.object({ value: z.string().min(1).max(12), label: z.string().min(1).max(80) }).strict())
+        .length(3),
       summary: z.string().min(1),
       stack: z
         .array(
@@ -58,46 +64,47 @@ const projects = defineCollection({
 });
 
 /**
- * The single-page documents (profile, skills, education, experience), rendered as
- * sections of the About page. The loader takes each file's "# Title" as the section
- * title and moves every other heading down one level, so the page keeps one <h1>.
+ * The single-page documents (profile, experience, education, skills), split into the
+ * entries the About page folds away (lib/about.ts).
  */
-const ABOUT_SECTIONS = ['profile', 'experience', 'education', 'skills'] as const;
+const ABOUT_PAGES = ['profile', 'experience', 'education', 'skills'] as const;
 
 function aboutLoader(): Loader {
   return {
-    name: 'portfolio:about-sections',
+    name: 'portfolio:about',
     load: async ({ config, store, parseData, renderMarkdown, generateDigest, watcher }) => {
       const knowledge = new URL('../knowledge/', config.root);
       store.clear();
-      for (const [order, id] of ABOUT_SECTIONS.entries()) {
-        const url = new URL(`${id}.md`, knowledge);
-        const raw = await readFile(url, 'utf8');
-        const match = /^# (.+)\n/.exec(raw);
-        const title = match?.[1]?.trim();
-        if (!match || !title) {
-          throw new Error(`knowledge/${id}.md must start with a "# Title" line`);
+      let order = 0;
+      for (const page of ABOUT_PAGES) {
+        const { title, entries } = parseAbout(page, await readFile(new URL(`${page}.md`, knowledge), 'utf8'));
+        for (const { body: markdown, ...entry } of entries) {
+          const id = `${page}-${order}`;
+          const body = linkProjects(markdown);
+          const data = await parseData({ id, data: { page, title, order, ...entry } });
+          store.set({ id, data, body, digest: generateDigest({ data, body }), rendered: await renderMarkdown(body) });
+          order += 1;
         }
-        const body = raw
-          .slice(match[0].length)
-          .replace(/^(#{2,5}) /gm, (_, hashes: string) => `${hashes}# `);
-        const data = await parseData({ id, data: { title, order } });
-        store.set({
-          id,
-          data,
-          body,
-          digest: generateDigest(raw),
-          rendered: await renderMarkdown(body),
-        });
       }
-      watcher?.add(ABOUT_SECTIONS.map((id) => new URL(`${id}.md`, knowledge).pathname));
+      watcher?.add(ABOUT_PAGES.map((page) => new URL(`${page}.md`, knowledge).pathname));
     },
   };
 }
 
 const about = defineCollection({
   loader: aboutLoader(),
-  schema: z.object({ title: z.string().min(1), order: z.number().int() }).strict(),
+  schema: z
+    .object({
+      page: z.enum(ABOUT_PAGES),
+      title: z.string().min(1),
+      order: z.number().int(),
+      kind: z.enum(['intro', 'section', 'skill']),
+      heading: z.string().min(1),
+      note: z.string().min(1).optional(),
+      group: z.string().min(1).optional(),
+      short: z.boolean(),
+    })
+    .strict(),
 });
 
 /**

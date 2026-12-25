@@ -1,6 +1,14 @@
 ---
 title: DineText
 summary: An SMS marketing web app for restaurants. Customers sign up by scanning a QR code, and restaurants send personalised and scheduled text messages, with consent checks and unsubscribe built in.
+tagline: Restaurants text their own customers, who join by scanning a QR code.
+highlights:
+  - value: "Live"
+    label: "at dinetext.com"
+  - value: "3 digits"
+    label: "of a customer's phone number are all that staff can see"
+  - value: "Every send"
+    label: "checks consent again, so an unsubscribe always counts"
 stack: [Python, Django, PostgreSQL, Gunicorn, WhiteNoise, AWS S3, Textbelt SMS API, Railway]
 links:
   demo: https://dinetext.com

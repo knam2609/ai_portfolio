@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import { render } from 'astro:content';
 
+import Fold from '../../components/Fold.astro';
 import Base from '../../layouts/Base.astro';
 import { getProjects, projectLinks, projectSnapshots, type Project } from '../../lib/projects.ts';
 
@@ -28,6 +29,7 @@ const { Content } = await render(project);
 const links = projectLinks(project);
 const snapshots = projectSnapshots(project);
 const external = (href: string) => href.startsWith('https://');
+const minutes = Math.max(1, Math.round((project.body ?? '').split(/\s+/).length / 230));
 ---
 
 <Base title={project.data.title} description={project.data.summary} section="projects">
@@ -35,40 +37,35 @@ const external = (href: string) => href.startsWith('https://');
     <header class="page-head">
       <p class="breadcrumb"><a href="/projects/">Projects</a></p>
       <h1>{project.data.title}</h1>
-      <p class="lede">{project.data.summary}</p>
-      <dl class="facts">
-        <div>
-          <dt>Status</dt>
-          <dd>{project.data.status}</dd>
-        </div>
-        <div>
-          <dt>Stack</dt>
-          <dd>
-            <ul class="chips">
-              {project.data.stack.map((tech) => <li>{tech}</li>)}
-            </ul>
-          </dd>
-        </div>
+      <p class="lede">{project.data.tagline}</p>
+      <div class="actions">
         {
-          links.length > 0 && (
-            <div>
-              <dt>Links</dt>
-              <dd>
-                <ul class="link-list">
-                  {links.map((link) => (
-                    <li>
-                      <a href={link.href} rel={external(link.href) ? 'noopener' : undefined}>
-                        {link.label}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </dd>
-            </div>
-          )
+          links.map((link, i) => (
+            <a
+              class:list={['button', { 'button--primary': i === 0 }]}
+              href={link.href}
+              rel={external(link.href) ? 'noopener' : undefined}
+            >
+              {link.label}
+            </a>
+          ))
         }
-      </dl>
+        <button type="button" class:list={['button', { 'button--primary': links.length === 0 }]} data-open-chat>
+          Ask the assistant
+        </button>
+      </div>
     </header>
+
+    <dl class="highlights" aria-label="Highlights">
+      {
+        project.data.highlights.map(({ value, label }) => (
+          <div class="highlight">
+            <dt class="highlight__label">{label}</dt>
+            <dd class="highlight__value">{value}</dd>
+          </div>
+        ))
+      }
+    </dl>
 
     {
       snapshots.length > 0 && (
@@ -92,16 +89,15 @@ const external = (href: string) => href.startsWith('https://');
       )
     }
 
-    <div class="prose">
-      <Content />
-    </div>
+    <p class="status"><strong>Status:</strong> {project.data.status}</p>
+    <ul class="chips" aria-label="Stack">
+      {project.data.stack.map((tech) => <li>{tech}</li>)}
+    </ul>
 
-    <aside class="callout" aria-label="Ask about this project">
-      <p>
-        Questions about {project.data.title}? The assistant can answer from this page.
-      </p>
-      <button type="button" class="button button--primary" data-open-chat>Ask the assistant</button>
-    </aside>
+    <Fold class="writeup" heading="Full write-up" note={`${minutes} min read`} headingLevel={2} id="write-up">
+      <p>{project.data.summary}</p>
+      <Content />
+    </Fold>
 
     <nav class="pager" aria-label="More projects">
       {previous && <a rel="prev" href={`/projects/${previous.id}/`}>← {previous.data.title}</a>}

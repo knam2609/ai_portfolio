@@ -101,7 +101,9 @@ Both the site's project pages and the bot's index are built from `knowledge/proj
 - **Pages:** Home (pitch and featured projects), Projects (one page per project), About (resume summary and skills), Privacy (what's logged, for how long, the system prompt).
   - **Featured:** GridCast and edge_royale.
   - **Also shown:** briefly, the thesis eval, minime, and vn_index and dinetext (live links).
-- **edge_royale is shown, not embedded:** snapshots and the GitHub link only. The game uses another game's card names, so hosting a playable copy on an employer-facing site is an IP risk (decided 2026-12-01).
+- **Short first, detail one click away** (decided 2026-12-26: nobody reads 900-word pages): a project page opens with its `tagline`, three `highlights` and the images; the write-up is folded (`<details>`). About folds roles, skills and the FAQ the same way. The full text stays on the page because the chatbot says it answers from this site's public pages. `tests/dist` checks both: a word budget per page, and that every word of `knowledge/` is still published.
+- **Next UI steps:** (2) a home page built around the chat, with an image and one number per project, and page transitions; (3) interactive demos for GridCast (draw your own forecast), MiniMe (training-mix slider) and Briefly (a phone frame); (4) demos for the thesis, VN-Index, DineText and edge_royale. Demo data is bundled into the page's script, since the CSP's `connect-src` allows only the API.
+- **edge_royale is shown, not embedded:** snapshots and the GitHub link only. The game uses another game's card names, so hosting a playable copy on an employer-facing site is an IP risk (decided 2026-12-01). Its demo is an animated score, not a match replay (decided 2026-12-26).
 - **Snapshots:** each project can list images in `knowledge/snapshots/<slug>/` (frontmatter `snapshots`). Private projects (Briefly, DineText, the thesis) are shown only through snapshots, diagrams and live links, never their code. `kb_lint` checks the images for metadata.
 - **Chat widget** (vanilla TS custom element, no framework)
   - Opening it shows Turnstile and then requests a session.
