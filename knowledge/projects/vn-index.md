@@ -1,10 +1,10 @@
 ---
 title: VN-Index Forecasting Dashboard
 summary: A benchmark of deep-learning and classical time-series models for short-term forecasting of the VN-Index, Vietnam's main stock market index, with optional global market indicators, a daily automated refresh and a Streamlit dashboard.
-tagline: Can deep learning beat a simple baseline on Vietnam's stock index?
+tagline: Can deep learning beat a simple stock-index forecast?
 highlights:
   - value: "0"
-    label: "deep models that consistently beat the simple baseline"
+    label: "deep models consistently beat the baseline"
   - value: "4"
     label: "models compared: three neural, one classical"
   - value: "Daily"

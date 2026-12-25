@@ -9,6 +9,9 @@
  *    memory only (no cookies, no storage).
  * 3. Each question is POSTed to `/v1/chat` and the SSE answer is shown as it streams.
  *
+ * A question asked elsewhere on the page (`[data-ask-form]`, `[data-ask]`) opens the
+ * panel and waits in its input until steps 1 and 2 are done.
+ *
  * Security (AGENTS.md rule 5): everything from the network is shown with `textContent`
  * on created nodes. Nothing here parses HTML. Source links go through `links.ts`, which
  * accepts only this site's own pages. Requests send no cookies (`credentials: "omit"`).
@@ -184,6 +187,8 @@ export class ChatWidget extends HTMLElement {
   private onToken: ((token: string) => void) | null = null;
   private inflight: AbortController | null = null;
   private initialized = false;
+  /** The input holds a question from the page, to ask once the chat is ready. */
+  private queued = false;
 
   connectedCallback(): void {
     // The children may not be parsed yet when the element is connected (a parser can
@@ -243,11 +248,19 @@ export class ChatWidget extends HTMLElement {
       }
     });
     document.addEventListener('click', (e) => {
-      const target = e.target instanceof Element ? e.target.closest('[data-open-chat]') : null;
-      if (target) {
-        e.preventDefault();
-        this.open();
-      }
+      const target = e.target instanceof Element ? e.target.closest('[data-open-chat], [data-ask]') : null;
+      if (!target || !this.isConnected) return;
+      e.preventDefault();
+      if (target.matches('[data-ask]')) this.askFromPage(target.textContent ?? '');
+      else this.open();
+    });
+    document.addEventListener('submit', (e) => {
+      const form = e.target instanceof Element ? e.target.closest('[data-ask-form]') : null;
+      if (!form || !this.isConnected) return;
+      e.preventDefault();
+      const field = form.querySelector('input');
+      this.askFromPage(field?.value ?? '');
+      if (field) field.value = '';
     });
     window.addEventListener('pagehide', () => this.inflight?.abort());
   }
@@ -258,6 +271,21 @@ export class ChatWidget extends HTMLElement {
     this.classList.add('is-open');
     if (this.phase === 'idle') void this.start();
     (this.input.disabled ? this.panel : this.input).focus();
+  }
+
+  /** Open the panel and ask this question as soon as the chat is ready. */
+  private askFromPage(text: string): void {
+    const question = text.trim().slice(0, MAX_QUESTION);
+    if (question !== '') {
+      this.input.value = question;
+      this.queued = true;
+    }
+    this.open();
+    this.askQueued();
+  }
+
+  private askQueued(): void {
+    if (this.queued && this.phase === 'ready') void this.submit();
   }
 
   close(): void {
@@ -284,10 +312,10 @@ export class ChatWidget extends HTMLElement {
 
   private async start(): Promise<void> {
     this.setPhase('checking', 'Checking whether the assistant is online…');
-    if (await this.healthy()) {
-      await this.verify();
-    } else {
+    if (!(await this.healthy())) {
       this.goOffline();
+    } else if (await this.verify()) {
+      this.askQueued();
     }
   }
 
@@ -407,12 +435,13 @@ export class ChatWidget extends HTMLElement {
 
   private async newConversation(): Promise<void> {
     for (const message of this.log.querySelectorAll('.msg')) message.remove();
-    await this.verify();
+    if (await this.verify()) this.askQueued();
   }
 
   private async submit(): Promise<void> {
     const question = this.input.value.trim();
     if (this.phase !== 'ready' || question === '' || !this.session) return;
+    this.queued = false;
     if (question.length > MAX_QUESTION) {
       this.status.textContent = TOO_LONG;
       return;
@@ -503,6 +532,7 @@ export class ChatWidget extends HTMLElement {
     } else {
       this.setPhase('ready', session.left <= 3 ? `${session.left} questions left in this conversation.` : '');
       if (!this.panel.hidden) this.input.focus();
+      this.askQueued();
     }
   }
 

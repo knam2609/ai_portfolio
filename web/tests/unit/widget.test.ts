@@ -18,6 +18,10 @@ const PROJECTS = [
 function mount(): HTMLElement {
   document.body.innerHTML = `
     <button type="button" data-open-chat id="cta">Ask</button>
+    <form data-ask-form>
+      <input type="text"><button type="submit">Ask</button>
+      <button type="button" data-ask> Why should we hire him? </button>
+    </form>
     <chat-widget data-api="${API}" data-sitekey="1x00000000000000000000AA"
                  data-projects='${JSON.stringify(PROJECTS)}'>
       <button type="button" data-ref="launcher" aria-expanded="false">Ask about Nam</button>
@@ -445,6 +449,113 @@ describe('chat widget', () => {
     await vi.waitFor(() => expect(lastAnswer()?.getAttribute('aria-busy')).toBe('false'));
     const chat = api.calls.find((c) => c.url.endsWith('/v1/chat'));
     expect(JSON.parse(String(chat?.init.body))).toEqual({ message: 'What is GridCast-AU?' });
+  });
+
+  describe('questions asked from the page', () => {
+    const reply = (text: string) => () =>
+      streamResponse(sse(['delta', { text }], ['sources', { sources: [] }], ['done', {}]));
+    const asked = (api: { calls: Call[] }) =>
+      api.calls.filter((c) => c.url.endsWith('/v1/chat')).map((c) => JSON.parse(String(c.init.body)));
+    const askFromPage = (text: string) => {
+      const field = q<HTMLInputElement>('[data-ask-form] input');
+      field.value = text;
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+      q('[data-ask-form]').dispatchEvent(event);
+      return { field, event };
+    };
+
+    it('sends nothing until asked, then opens, runs the checks and asks once', async () => {
+      const turnstile = fakeTurnstile();
+      const api = fakeApi({ chat: [reply('Because.')] });
+      await new Promise((r) => setTimeout(r, 10));
+      expect(api.calls).toHaveLength(0);
+      expect(turnstile.renders).toBe(0);
+
+      const { field, event } = askFromPage('  What did he build?  ');
+      expect(event.defaultPrevented).toBe(true);
+      expect(field.value).toBe('');
+      expect(q('[data-ref="panel"]').hidden).toBe(false);
+      // The visitor sees the question while the checks run.
+      expect(q<HTMLTextAreaElement>('[data-ref="input"]').value).toBe('What did he build?');
+
+      await vi.waitFor(() => expect(lastAnswer()?.getAttribute('aria-busy')).toBe('false'));
+      expect(api.calls.map((c) => new URL(c.url).pathname)).toEqual(['/healthz', '/v1/session', '/v1/chat']);
+      expect(asked(api)).toEqual([{ message: 'What did he build?' }]);
+      expect(q<HTMLTextAreaElement>('[data-ref="input"]').value).toBe('');
+    });
+
+    it('asks a suggested question, straight away when the chat is ready', async () => {
+      fakeTurnstile();
+      const api = fakeApi({ chat: [reply('Because.')] });
+      await openReady();
+      q('[data-ask]').click();
+      await vi.waitFor(() => expect(lastAnswer()?.getAttribute('aria-busy')).toBe('false'));
+      expect(asked(api)).toEqual([{ message: 'Why should we hire him?' }]);
+      expect(api.sessions()).toBe(1);
+    });
+
+    it('waits for the current answer to finish', async () => {
+      fakeTurnstile();
+      const live = liveResponse();
+      const api = fakeApi({ chat: [() => live.response, reply('Second.')] });
+      await openReady();
+      q('[data-ask]').click();
+      await vi.waitFor(() => expect(q('chat-widget').dataset.phase).toBe('busy'));
+      askFromPage('And then?');
+      await new Promise((r) => setTimeout(r, 10));
+      expect(asked(api)).toHaveLength(1);
+      live.push(['delta', { text: 'First.' }], ['done', {}]);
+      live.close();
+      await vi.waitFor(() => expect(answers()).toHaveLength(2));
+      await vi.waitFor(() => expect(lastAnswer().getAttribute('aria-busy')).toBe('false'));
+      expect(asked(api)).toEqual([{ message: 'Why should we hire him?' }, { message: 'And then?' }]);
+    });
+
+    it('shows the FAQ instead when the assistant is offline', async () => {
+      const api = fakeApi({ healthy: 'down' });
+      askFromPage('Hello?');
+      await vi.waitFor(() => expect(q('chat-widget').dataset.phase).toBe('offline'));
+      expect(q('[data-ref="offline"]').hidden).toBe(false);
+      expect(asked(api)).toHaveLength(0);
+    });
+
+    it('keeps the question for the new conversation at the question limit', async () => {
+      fakeTurnstile();
+      const api = fakeApi({ chat: [() => json(429, { error: 'conversation_limit' }), reply('Fresh.')] });
+      await openReady();
+      await ask('hi');
+      askFromPage('One more?');
+      await new Promise((r) => setTimeout(r, 10));
+      expect(asked(api)).toHaveLength(1);
+      q('[data-ref="restart"]').click();
+      await vi.waitFor(() => expect(lastAnswer()?.getAttribute('aria-busy')).toBe('false'));
+      expect(asked(api)).toEqual([{ message: 'hi' }, { message: 'One more?' }]);
+      expect(api.sessions()).toBe(2);
+    });
+
+    it('never sends a draft the visitor has not sent', async () => {
+      fakeTurnstile();
+      const api = fakeApi({ chat: [reply('Because.')] });
+      askFromPage('Why?');
+      await vi.waitFor(() => expect(lastAnswer()?.getAttribute('aria-busy')).toBe('false'));
+      await vi.waitFor(() => expect(q('chat-widget').dataset.phase).toBe('ready'));
+      q<HTMLTextAreaElement>('[data-ref="input"]').value = 'half a thou';
+      askFromPage('');
+      await new Promise((r) => setTimeout(r, 10));
+      expect(asked(api)).toEqual([{ message: 'Why?' }]);
+      expect(q<HTMLTextAreaElement>('[data-ref="input"]').value).toBe('half a thou');
+    });
+
+    it('only opens the chat for an empty question, and cuts an overlong one', async () => {
+      fakeTurnstile();
+      const api = fakeApi({ chat: [reply('Ok.')] });
+      askFromPage('   ');
+      await vi.waitFor(() => expect(q('chat-widget').dataset.phase).toBe('ready'));
+      expect(asked(api)).toHaveLength(0);
+      askFromPage('x'.repeat(1500));
+      await vi.waitFor(() => expect(lastAnswer()?.getAttribute('aria-busy')).toBe('false'));
+      expect(asked(api)).toEqual([{ message: 'x'.repeat(1000) }]);
+    });
   });
 
   it('ignores empty questions and refuses overlong ones', async () => {

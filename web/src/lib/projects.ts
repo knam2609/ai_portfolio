@@ -9,6 +9,12 @@ export type Project = CollectionEntry<'projects'>;
  */
 const ORDER = ['gridcast', 'edge-royale', 'briefly', 'thesis-eval', 'minime', 'vn-index', 'dinetext'];
 
+/** The snapshot that stands for a project on cards, when it isn't the first one. */
+const COVERS: Record<string, string> = {
+  // The first shows a news story, blurred because it names real people.
+  briefly: 'chat.png',
+};
+
 export const SLUG = /^[a-z0-9-]+$/;
 
 export async function getProjects(): Promise<Project[]> {
@@ -52,13 +58,21 @@ const IMAGES = import.meta.glob<ImageMetadata>(
 export interface Snapshot {
   image: ImageMetadata;
   alt: string;
+  /** Shown on the project's card; the card's image turns into this one (global.css). */
+  cover: boolean;
+}
+
+/** "Nam's thesis (Comparability-Aware ...)" -> "Nam's thesis", for cards and links. */
+export function shortTitle(project: Project): string {
+  return project.data.title.replace(/ \(.+\)$/, '');
 }
 
 export function projectSnapshots(project: Project): Snapshot[] {
+  const cover = COVERS[project.id] ?? project.data.snapshots[0]?.file;
   return project.data.snapshots.map(({ file, alt }) => {
     const key = `../../../knowledge/snapshots/${project.id}/${file}`;
     const image = IMAGES[key];
     if (!image) throw new Error(`missing snapshot knowledge/snapshots/${project.id}/${file}`);
-    return { image, alt };
+    return { image, alt, cover: file === cover };
   });
 }

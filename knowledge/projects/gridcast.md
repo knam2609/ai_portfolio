@@ -1,10 +1,10 @@
 ---
 title: GridCast-AU
 summary: A production-style forecasting system for Victoria's electricity market. It forecasts demand and price, gives calibrated uncertainty, detects anomalies and serves the results through an API, and every result is judged against criteria written before it existed.
-tagline: Forecasts Victoria's electricity demand 24 hours ahead, and says how sure it is.
+tagline: Forecasts Victoria's electricity demand a day ahead.
 highlights:
   - value: "37%"
-    label: "lower error than the best baseline, on a year held back until the end"
+    label: "lower error than the best baseline"
   - value: "79.69%"
     label: "of real outcomes landed inside its 80% prediction intervals"
   - value: "265 of 265"

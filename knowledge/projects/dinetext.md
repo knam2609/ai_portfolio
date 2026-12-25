@@ -1,7 +1,7 @@
 ---
 title: DineText
 summary: An SMS marketing web app for restaurants. Customers sign up by scanning a QR code, and restaurants send personalised and scheduled text messages, with consent checks and unsubscribe built in.
-tagline: Restaurants text their own customers, who join by scanning a QR code.
+tagline: Restaurants text customers who scan a QR code.
 highlights:
   - value: "Live"
     label: "at dinetext.com"

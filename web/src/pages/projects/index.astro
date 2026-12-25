@@ -14,10 +14,10 @@ const projects = await getProjects();
   <div class="page-head">
     <h1>Projects</h1>
     <p class="lede">
-      Forecasting, language models, a game-playing agent, and apps people use.
+      Forecasting, language models, a game-playing agent, and apps.
     </p>
   </div>
   <div class="grid">
-    {projects.map((project) => <ProjectCard project={project} headingLevel={2} />)}
+    {projects.map((project, i) => <ProjectCard project={project} detail="stack" headingLevel={2} eager={i < 3} />)}
   </div>
 </Base>

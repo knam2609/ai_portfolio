@@ -1,10 +1,10 @@
 ---
 title: Briefly
 summary: A mobile news and companion app designed for older people. It offers curated Australian news summaries read aloud, a text companion with memory the user reviews and approves, and a push-to-talk voice prototype, on a low-cost AWS backend.
-tagline: A news and companion app designed for older people.
+tagline: A news and companion app for older people.
 highlights:
   - value: "3"
-    label: "versions built: news, then a chat companion, then voice"
+    label: "versions built: news, chat, voice"
   - value: "0"
     label: "memories saved without the user's approval, by design"
   - value: "444"

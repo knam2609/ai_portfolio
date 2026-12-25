@@ -4,7 +4,7 @@ import { render } from 'astro:content';
 
 import Fold from '../../components/Fold.astro';
 import Base from '../../layouts/Base.astro';
-import { getProjects, projectLinks, projectSnapshots, type Project } from '../../lib/projects.ts';
+import { getProjects, projectLinks, projectSnapshots, shortTitle, type Project } from '../../lib/projects.ts';
 
 export async function getStaticPaths() {
   const projects = await getProjects();
@@ -73,9 +73,10 @@ const minutes = Math.max(1, Math.round((project.body ?? '').split(/\s+/).length 
           {snapshots.map((s, i) => (
             <figure class:list={['snapshot', { 'snapshot--portrait': s.image.height > s.image.width }]}>
               {s.image.format === 'svg' ? (
-                <img src={s.image.src} width={s.image.width} height={s.image.height} alt={s.alt} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
+                <img class={s.cover ? `cover-${project.id}` : undefined} src={s.image.src} width={s.image.width} height={s.image.height} alt={s.alt} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
               ) : (
                 <Image
+                  class={s.cover ? `cover-${project.id}` : undefined}
                   src={s.image}
                   alt={s.alt}
                   widths={s.image.height > s.image.width ? [320, 640] : [700, 1400]}
@@ -100,8 +101,8 @@ const minutes = Math.max(1, Math.round((project.body ?? '').split(/\s+/).length 
     </Fold>
 
     <nav class="pager" aria-label="More projects">
-      {previous && <a rel="prev" href={`/projects/${previous.id}/`}>← {previous.data.title}</a>}
-      {next && <a rel="next" href={`/projects/${next.id}/`}>{next.data.title} →</a>}
+      {previous && <a rel="prev" href={`/projects/${previous.id}/`}>← {shortTitle(previous)}</a>}
+      {next && <a rel="next" href={`/projects/${next.id}/`}>{shortTitle(next)} →</a>}
     </nav>
   </article>
 </Base>
