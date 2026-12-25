@@ -2,7 +2,7 @@
 
 My portfolio site, with a chatbot that answers employers' questions about my skills and projects. The chatbot runs on a **local model** on my own computer, and nothing is sent to a third-party AI API.
 
-> Status: **Phase 6, launch.** The knowledge base, the API, its security controls, the site, the infrastructure and the evaluation are done (Phases 1-6). The domain is `knam.dev`; going live follows [infra/README.md](infra/README.md). See [docs/PLAN.md](docs/PLAN.md) for the full design and build phases.
+> Status: **live at [knam.dev](https://knam.dev)** since 23 December 2026. The chat runs on my own Mac, so when that is asleep or offline the site shows an FAQ instead. See [docs/PLAN.md](docs/PLAN.md) for the full design, the build phases and the launch results.
 
 ## Architecture
 
