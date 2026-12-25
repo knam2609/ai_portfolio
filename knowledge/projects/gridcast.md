@@ -1,11 +1,20 @@
 ---
 title: GridCast-AU
 summary: A production-style forecasting system for Victoria's electricity market. It forecasts demand and price, gives calibrated uncertainty, detects anomalies and serves the results through an API, and every result is judged against criteria written before it existed.
-stack: [Python, PostgreSQL, LightGBM, scikit-learn, SHAP, FastAPI, Docker Compose, Alembic, pandera, uv]
+tagline: Forecasts Victoria's electricity demand 24 hours ahead, and says how sure it is.
+highlights:
+  - value: "37%"
+    label: "lower error than the best baseline, on a year held back until the end"
+  - value: "79.69%"
+    label: "of real outcomes landed inside its 80% prediction intervals"
+  - value: "265 of 265"
+    label: "lead times from 2 to 24 hours where it beat the best baseline"
+stack: [Python, PostgreSQL, LightGBM, scikit-learn, SHAP, FastAPI, Streamlit, Docker Compose, Alembic, pandera, uv]
 links:
   repo: https://github.com/knam2609/gridcast-au
+  demo: https://gridcast-au.streamlit.app
 featured: true
-status: Milestones 1–5 of 7 complete (as of November 2026); the dashboard (milestone 6) is being built.
+status: Milestones 1–6 of 7 complete (as of December 2026). The dashboard is public, and sleeps when idle (one click wakes it). Live data (milestone 7) is being built.
 snapshots:
   - file: holdout-mae-by-lead.png
     alt: Line chart of mean absolute error by forecast lead time on the holdout year. The LightGBM model with forecast temperature has the lowest error at almost every lead time, far below the persistence and daily-naive baselines.
@@ -27,13 +36,14 @@ It answers five questions for Victoria: what demand will be over the next 24 hou
 - **Uncertainty:** conformalised quantile regression (CQR) on quantile LightGBM.
 - **Anomalies:** six detectors with rolling conformal p-values, merged into events with fact-only evidence.
 - **Serving:** FastAPI in Docker Compose with typed responses, a committed OpenAPI contract and a read-only database engine.
+- **Dashboard:** a public Streamlit app that replays eight two-day windows of the archive from a recorded snapshot of the API. It shows what was known at each moment, with what happened afterwards in a separately labelled layer.
 - **Tooling:** uv, Python 3.12, ruff, mypy, pytest with hypothesis, structlog and a typer CLI.
 
 ## Results
 
 All figures come from the project's generated reports. The holdout year (October 2025 to September 2026) was set aside before any model was built and scored once.
 
-- **Demand forecasts:** on the holdout year, the headline LightGBM model's pooled mean absolute error (MAE) was 312.0 MW, against 493.9 MW for the best baseline. It beat the best baseline at every lead time from 2 to 24 hours (265 of 265).
+- **Demand forecasts:** on the holdout year, the headline LightGBM model's pooled mean absolute error (MAE) was 312.0 MW, against 493.9 MW for the best baseline, 37% lower. It beat the best baseline at every lead time from 2 to 24 hours (265 of 265).
 - **Weather:** forecast temperature cut pooled error by 19.4% in development. On holdout days reaching 35 °C, the model's MAE was 443.1 MW, against 1,024.2 MW for the same model without weather.
 - **Against the market operator:** AEMO's 30-minute pre-dispatch forecast is clearly more accurate beyond the first half-hour (185.7 vs 309.9 MW on the holdout). Against AEMO's 5-minute pre-dispatch, GridCast is slightly more accurate (5.2 MW lower MAE, with the confidence interval excluding zero).
 - **Prediction intervals:** the 80% intervals covered 79.69% of holdout outcomes, and every one of the 288 lead times stayed between 79.24% and 80.51%.
@@ -54,4 +64,4 @@ All figures come from the project's generated reports. The holdout year (October
 - AEMO's 30-minute forecast beats the model at almost every half-hourly lead time. AEMO has information this model does not.
 - One anomaly detector still misses the 90% detection bar for injected price spikes (88.5%), and sustained hour-long demand shifts are caught only about a third of the time.
 - The explain endpoint returns about 1 MB per call and had a p95 of 427 ms, close to its 500 ms limit.
-- Price models and the dashboard are not finished yet.
+- The price model and live data are not finished yet. The public dashboard replays recorded data, not today's market.

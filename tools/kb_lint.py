@@ -40,13 +40,18 @@ SKIP_DIRS = {"dist"}
 SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 LINK_KEYS = {"repo", "demo", "page", "play"}
 LINK_RE = re.compile(r"https://[^\s<>\"'`]+|/(?:[a-z0-9_-]+/)*[a-z0-9_-]*")
-PROJECT_KEYS = {"title", "summary", "stack", "links", "featured", "status"}
+PROJECT_KEYS = {"title", "tagline", "highlights", "summary", "stack", "links", "featured", "status"}
 OPTIONAL_PROJECT_KEYS = {"snapshots"}
 SNAPSHOT_DIR = "snapshots"
 SNAPSHOT_FILE_RE = re.compile(r"[a-z0-9]+(?:[-_][a-z0-9]+)*\.(?:png|jpe?g|webp|svg)")
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
 MAX_IMAGE_BYTES = 1024 * 1024
 MAX_ALT_CHARS = 250
+# The short copy a visitor sees first. The limits keep it short.
+MAX_TAGLINE_CHARS = 90
+HIGHLIGHT_COUNT = 3
+MAX_HIGHLIGHT_VALUE_CHARS = 12
+MAX_HIGHLIGHT_LABEL_CHARS = 80
 
 
 @dataclass(frozen=True, order=True)
@@ -201,9 +206,14 @@ def _project_findings(rel: str, slug: str, text: str, kb: Path) -> list[Finding]
         bad(f"missing key: {key}")
     for key in sorted(map(str, data.keys() - PROJECT_KEYS - OPTIONAL_PROJECT_KEYS)):
         bad(f"unknown key: {key}")
-    for key in ("title", "summary", "status"):
+    for key in ("title", "tagline", "summary", "status"):
         if key in data and not (isinstance(data[key], str) and data[key].strip()):
             bad(f"{key} must be a non-empty string")
+    tagline = data.get("tagline")
+    if isinstance(tagline, str) and len(tagline) > MAX_TAGLINE_CHARS:
+        bad(f"tagline must be at most {MAX_TAGLINE_CHARS} characters")
+    if "highlights" in data:
+        out.extend(_highlight_findings(rel, data["highlights"]))
     if "stack" in data:
         stack = data["stack"]
         if not (
@@ -229,6 +239,29 @@ def _project_findings(rel: str, slug: str, text: str, kb: Path) -> list[Finding]
                     bad(f"link {key} must be an https:// URL or a site path starting with /")
     if "snapshots" in data:
         out.extend(_snapshot_entry_findings(rel, data["snapshots"], kb / SNAPSHOT_DIR / slug))
+    return out
+
+
+def _highlight_findings(rel: str, highlights: object) -> list[Finding]:
+    """Exactly three {value, label} pairs of short text, shown large on the project page."""
+    out: list[Finding] = []
+
+    def bad(detail: str) -> None:
+        out.append(Finding(rel, 1, "frontmatter", detail))
+
+    if not (isinstance(highlights, list) and len(highlights) == HIGHLIGHT_COUNT):
+        bad(f"highlights must be a list of exactly {HIGHLIGHT_COUNT}")
+        return out
+    limits = {"value": MAX_HIGHLIGHT_VALUE_CHARS, "label": MAX_HIGHLIGHT_LABEL_CHARS}
+    for n, entry in enumerate(highlights, start=1):
+        if not (isinstance(entry, dict) and set(entry) == set(limits)):
+            bad(f"highlight {n} must have exactly: value, label")
+            continue
+        for key, limit in limits.items():
+            text = entry[key]
+            # `value: 49` is a YAML number: quote it, so it is shown as written.
+            if not (isinstance(text, str) and text.strip() and len(text) <= limit):
+                bad(f"highlight {n} {key} must be quoted text of at most {limit} characters")
     return out
 
 

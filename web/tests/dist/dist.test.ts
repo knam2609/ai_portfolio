@@ -194,6 +194,62 @@ describe('page structure and accessibility basics', () => {
   });
 });
 
+describe('short pages, with the detail one click away', () => {
+  const words = (text: string) => text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+
+  /** The words of <main> a visitor sees before opening anything. */
+  function visibleWords(doc: Document): number {
+    const main = doc.querySelector('main')?.cloneNode(true) as Element;
+    for (const details of main.querySelectorAll('details:not([open])')) {
+      for (const child of [...details.children]) {
+        if (child.tagName !== 'SUMMARY') child.remove();
+      }
+    }
+    // Neighbouring blocks have no space between them in the built HTML.
+    const text: string[] = [];
+    const walkText = (node: Node) => {
+      if (node.nodeType === 3) text.push(node.textContent ?? '');
+      node.childNodes.forEach(walkText);
+    };
+    walkText(main);
+    return words(text.join(' ')).length;
+  }
+
+  it('stays within each page\'s word budget', () => {
+    const over: string[] = [];
+    for (const { path, doc } of pages) {
+      const budget =
+        path === '/index.html' ? 250 : path === '/about/index.html' ? 330 : /^\/projects\/./.test(path) ? 160 : null;
+      if (budget === null) continue;
+      const count = visibleWords(doc);
+      if (count > budget) over.push(`${path}: ${count} words, budget ${budget}`);
+    }
+    expect(over).toEqual([]);
+  });
+
+  it('still publishes every word of the knowledge base the chatbot answers from', () => {
+    // Markdown syntax and typographic quotes aside, each document's words must be on its page.
+    const plain = (text: string) =>
+      words(text.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[*`#|[\]()"]/g, ' ')).map((w) =>
+        w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''),
+      );
+    const missing: string[] = [];
+    const check = (file: string, path: string) => {
+      const markdown = readFileSync(join(REPO, 'knowledge', file), 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '');
+      const page = pages.find((p) => p.path === path);
+      const onPage = new Set(plain(page?.doc.querySelector('main')?.innerHTML.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>') ?? ''));
+      for (const word of plain(markdown)) {
+        if (word && !onPage.has(word)) missing.push(`${file}: ${word}`);
+      }
+    };
+    for (const id of ['profile', 'experience', 'education', 'skills', 'faq']) check(`${id}.md`, '/about/index.html');
+    for (const file of readdirSync(join(REPO, 'knowledge/projects')).filter((f) => f.endsWith('.md'))) {
+      check(`projects/${file}`, `/projects/${file.slice(0, -3)}/index.html`);
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
 describe('privacy page', () => {
   it('publishes the system prompt the API uses, word for word', () => {
     const prompt = readFileSync(join(REPO, 'api/prompts/system.txt'), 'utf8');

@@ -11,6 +11,14 @@ from PIL import Image, PngImagePlugin
 
 GOOD_PROJECT = """---
 title: Example
+tagline: A short example.
+highlights:
+  - value: "312 MW"
+    label: average error
+  - value: "49M"
+    label: parameters
+  - value: Live
+    label: on the web
 summary: An example project.
 stack: [Python]
 links:
@@ -234,6 +242,37 @@ def test_missing_and_unknown_keys(tmp_path):
             "stack item with unbalanced parentheses: quote items that contain commas",
         ),
         ("title: Example", "title: ''", "title must be a non-empty string"),
+        ("tagline: A short example.", "tagline: ''", "tagline must be a non-empty string"),
+        (
+            "tagline: A short example.",
+            "tagline: " + "x" * 91,
+            "tagline must be at most 90 characters",
+        ),
+        (
+            '  - value: "49M"\n    label: parameters\n',
+            "",
+            "highlights must be a list of exactly 3",
+        ),
+        (
+            "    label: parameters\n",
+            "    note: parameters\n",
+            "highlight 2 must have exactly: value, label",
+        ),
+        (
+            'value: "49M"',
+            "value: 49",
+            "highlight 2 value must be quoted text of at most 12 characters",
+        ),
+        (
+            'value: "49M"',
+            "value: 49 million or so",
+            "highlight 2 value must be quoted text of at most 12 characters",
+        ),
+        (
+            "label: parameters",
+            "label: " + "x" * 81,
+            "highlight 2 label must be quoted text of at most 80 characters",
+        ),
         (
             "repo: https://github.com/example/example",
             "repo: http://github.com/example/example",

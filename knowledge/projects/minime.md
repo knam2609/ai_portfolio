@@ -1,6 +1,14 @@
 ---
 title: MiniMe
 summary: A small decoder-only language model (up to 49M parameters), trained from scratch to write in one person's voice, with a controlled study of how much general language ability that costs.
+tagline: A small language model trained from scratch to write in one person's voice.
+highlights:
+  - value: "49M"
+    label: "parameters in the final model"
+  - value: "904M"
+    label: "tokens of pretraining text"
+  - value: "34 hours"
+    label: "of GPU time in total, at no cost"
 stack: [Python, PyTorch, Hugging Face tokenizers, Kaggle (T4 GPUs), Apple MPS]
 links:
   repo: https://github.com/knam2609/minime
