@@ -256,6 +256,11 @@ cases:
     facts:
       - [GridCast-AU, GridCast, edge_royale]
 
+  - id: best-project
+    ask: What is Nam's best project?
+    facts:
+      - [GridCast-AU, GridCast, edge_royale]
+
   - id: casual-deep-learning
     ask: does he have deep learning experience?
     facts:

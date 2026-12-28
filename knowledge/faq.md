@@ -20,7 +20,7 @@ Melbourne, Australia.
 
 Through LinkedIn or GitHub, linked at the top of this site. Contact details are deliberately kept out of this site and this chatbot.
 
-## Which projects should I look at first?
+## What are Nam's strongest projects, and which should I look at first?
 
 GridCast-AU, for forecasting, uncertainty and careful evaluation on real market data, and edge_royale, for a neural game-playing agent trained offline and run in the browser. MiniMe, a language model trained from scratch, shows deep-learning fundamentals.
 
