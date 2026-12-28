@@ -45,6 +45,8 @@ const ERROR_TEXT: Record<string, string> = {
   unavailable: 'The assistant is unavailable right now. Please try again shortly.',
   internal: 'Something went wrong. Please try again.',
 };
+/** Errors that ask the visitor to wait: a waiting question sent now would be refused too. */
+const WAIT_ERRORS = new Set(['busy', 'rate_limited', 'overloaded', 'unavailable']);
 const GENERIC_ERROR = 'Something went wrong. Please try again.';
 const TOO_LONG = 'Please keep your question under 1,000 characters.';
 
@@ -447,7 +449,8 @@ export class ChatWidget extends HTMLElement {
       return;
     }
     if (Date.now() >= this.session.expiresAt && !(await this.verify())) return;
-    this.input.value = '';
+    // A question asked from the page during the renewal is waiting in the input.
+    if (!this.queued) this.input.value = '';
     await this.ask(question, true);
   }
 
@@ -481,8 +484,12 @@ export class ChatWidget extends HTMLElement {
       answer.end();
       follower.update();
       this.inflight = null;
-      if (await this.healthy()) this.setPhase('ready');
-      else this.goOffline();
+      if (await this.healthy()) {
+        this.setPhase('ready');
+        this.askQueued();
+      } else {
+        this.goOffline();
+      }
       return;
     }
 
@@ -506,6 +513,9 @@ export class ChatWidget extends HTMLElement {
       answer.error(ERROR_TEXT[code] ?? GENERIC_ERROR);
       follower.update();
       this.setPhase('ready');
+      // When told to wait, leave the question in the input for the visitor to send.
+      if (WAIT_ERRORS.has(code)) this.queued = false;
+      this.askQueued();
       return;
     }
 

@@ -511,6 +511,66 @@ describe('chat widget', () => {
       expect(asked(api)).toEqual([{ message: 'Why should we hire him?' }, { message: 'And then?' }]);
     });
 
+    /** Ask one question, ask a second from the page while it is running, then fail the first. */
+    const failFirst = async (first: () => Response, ...rest: (() => Response)[]) => {
+      fakeTurnstile();
+      let fail!: () => void;
+      const failed = new Promise<void>((resolve) => (fail = resolve));
+      const api = fakeApi({ chat: [() => failed.then(first) as unknown as Response, ...rest] });
+      await openReady();
+      q('[data-ask]').click();
+      await vi.waitFor(() => expect(q('chat-widget').dataset.phase).toBe('busy'));
+      askFromPage('And then?');
+      fail();
+      return api;
+    };
+    const dropped = () => {
+      throw new TypeError('Failed to fetch');
+    };
+
+    it.each([
+      ['an API error', () => json(500, { error: 'internal' })],
+      ['a dropped connection', dropped],
+    ])('still asks the waiting question after %s', async (_name, first) => {
+      const api = await failFirst(first, reply('Second.'));
+      await vi.waitFor(() => expect(answers()).toHaveLength(2));
+      await vi.waitFor(() => expect(lastAnswer().getAttribute('aria-busy')).toBe('false'));
+      expect(asked(api)).toEqual([{ message: 'Why should we hire him?' }, { message: 'And then?' }]);
+      expect(q<HTMLTextAreaElement>('[data-ref="input"]').value).toBe('');
+    });
+
+    it.each([
+      [409, 'busy'],
+      [429, 'rate_limited'],
+      [503, 'overloaded'],
+      [503, 'unavailable'],
+    ])('keeps the waiting question for the visitor to send when told to wait (%i %s)', async (status, error) => {
+      const api = await failFirst(() => json(status, { error }));
+      await vi.waitFor(() => expect(q('chat-widget').dataset.phase).toBe('ready'));
+      const input = q<HTMLTextAreaElement>('[data-ref="input"]');
+      expect(input.value).toBe('And then?');
+      // It is an ordinary draft now, so opening the chat from the page must not send it.
+      askFromPage('');
+      await new Promise((r) => setTimeout(r, 10));
+      expect(asked(api)).toEqual([{ message: 'Why should we hire him?' }]);
+      expect(input.value).toBe('And then?');
+    });
+
+    it('asks both questions when the second arrives while an expired session is renewed', async () => {
+      const turnstile = fakeTurnstile();
+      const api = fakeApi({
+        session: () => json(200, { token: 'tok', expires_in: 0, max_messages: 20 }),
+        chat: [reply('First.'), reply('Second.')],
+      });
+      await openReady();
+      askFromPage('One?');
+      expect(turnstile.resets).toBe(1);
+      askFromPage('Two?');
+      await vi.waitFor(() => expect(answers()).toHaveLength(2));
+      await vi.waitFor(() => expect(lastAnswer().getAttribute('aria-busy')).toBe('false'));
+      expect(asked(api)).toEqual([{ message: 'One?' }, { message: 'Two?' }]);
+    });
+
     it('shows the FAQ instead when the assistant is offline', async () => {
       const api = fakeApi({ healthy: 'down' });
       askFromPage('Hello?');
