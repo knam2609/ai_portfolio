@@ -1,0 +1,38 @@
+---
+/**
+ * The home page's question box. It only hands the question to the chat panel, which
+ * opens, runs its usual checks and then asks (scripts/chat/widget.ts). Nothing is sent
+ * or loaded before that.
+ */
+import { HOME_SUGGESTIONS } from '../lib/suggestions.ts';
+---
+
+<form class="ask" data-ask-form>
+  <div class="ask__box">
+    <label class="visually-hidden" for="ask-input">Ask the assistant about Nam</label>
+    <input
+      id="ask-input"
+      class="ask__input"
+      type="text"
+      maxlength="1000"
+      autocomplete="off"
+      enterkeyhint="send"
+      placeholder="Ask about Nam's work"
+    />
+    <button type="submit" class="button button--primary">Ask</button>
+  </div>
+  <ul class="ask__suggestions" aria-label="Example questions">
+    {
+      HOME_SUGGESTIONS.map((question) => (
+        <li>
+          <button type="button" class="suggestion" data-ask>
+            {question}
+          </button>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="ask__note">
+    Questions are kept for 30 days with personal details removed. <a href="/privacy/">Privacy</a>
+  </p>
+</form>

@@ -26,7 +26,7 @@ if (!prompt) throw new Error('api/prompts/system.txt is missing');
       <p>
         The pages are static files served by Cloudflare Pages. Like any web host, Cloudflare
         handles your IP address to deliver them. This site stores nothing in your browser
-        and loads nothing from third parties until you open the chat.
+        and loads nothing from third parties until you open the chat or ask it a question.
       </p>
     </section>
 
@@ -38,7 +38,7 @@ if (!prompt) throw new Error('api/prompts/system.txt is missing');
           questions are not sent to an AI company.
         </li>
         <li>
-          <strong>The human check.</strong> Opening the chat runs Cloudflare Turnstile, which
+          <strong>The human check.</strong> Opening the chat, or asking from the home page, runs Cloudflare Turnstile, which
           checks that you are not a bot. Cloudflare processes signals from your browser to do
           this, under its own privacy policy.
         </li>

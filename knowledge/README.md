@@ -34,7 +34,7 @@ title: GridCast-AU                 # required
 summary: One or two sentences.     # required; opens the write-up, and used in the bot's index
 tagline: One short line.           # required, at most 90 characters; the card and page intro
 highlights:                        # required, exactly 3; shown large on the project page
-  - value: "37%"                   #   quoted, at most 12 characters
+  - value: "37%"                   #   quoted, at most 12 characters; the first is also on the home card
     label: What the number means.  #   at most 80 characters; the write-up must say it too
 stack: [Python, PostgreSQL]        # required, non-empty list
 links:                             # required map; may be {} (e.g. private repo)

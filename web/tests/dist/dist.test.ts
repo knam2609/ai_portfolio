@@ -219,7 +219,7 @@ describe('short pages, with the detail one click away', () => {
     const over: string[] = [];
     for (const { path, doc } of pages) {
       const budget =
-        path === '/index.html' ? 250 : path === '/about/index.html' ? 330 : /^\/projects\/./.test(path) ? 160 : null;
+        path === '/index.html' ? 190 : path === '/about/index.html' ? 330 : /^\/projects\/./.test(path) ? 160 : null;
       if (budget === null) continue;
       const count = visibleWords(doc);
       if (count > budget) over.push(`${path}: ${count} words, budget ${budget}`);
@@ -247,6 +247,26 @@ describe('short pages, with the detail one click away', () => {
       check(`projects/${file}`, `/projects/${file.slice(0, -3)}/index.html`);
     }
     expect(missing).toEqual([]);
+  });
+});
+
+describe('page transitions', () => {
+  it('names each project cover once per page, with a rule for every project', () => {
+    const css = walk(DIST)
+      .filter((f) => f.endsWith('.css'))
+      .map((f) => readFileSync(f, 'utf8'))
+      .join('');
+    const slugs = readdirSync(join(REPO, 'knowledge/projects'))
+      .filter((f) => f.endsWith('.md'))
+      .map((f) => f.slice(0, -3));
+    for (const slug of slugs) {
+      expect(css, slug).toMatch(new RegExp(`\\.cover-${slug}\\s*\\{\\s*view-transition-name:\\s*cover-${slug}\\b`));
+      for (const path of ['/index.html', '/projects/index.html', `/projects/${slug}/index.html`]) {
+        const page = pages.find((p) => p.path === path);
+        // Two elements with one name cancel the whole transition.
+        expect(page?.doc.querySelectorAll(`img.cover-${slug}`).length, `${path}: ${slug}`).toBe(1);
+      }
+    }
   });
 });
 

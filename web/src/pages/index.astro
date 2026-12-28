@@ -1,11 +1,10 @@
 ---
+import AskForm from '../components/AskForm.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import Base from '../layouts/Base.astro';
 import { getProjects } from '../lib/projects.ts';
 
 const projects = await getProjects();
-const featured = projects.filter((p) => p.data.featured);
-const others = projects.filter((p) => !p.data.featured);
 ---
 
 <Base
@@ -16,40 +15,17 @@ const others = projects.filter((p) => !p.data.featured);
   <section class="hero" aria-labelledby="hero-title">
     <p class="eyebrow">Data scientist · Machine-learning engineer · Melbourne</p>
     <h1 id="hero-title">Khanh Nam Nguyen</h1>
-    <p class="lede">
-      Nam builds machine-learning systems end to end and ships them as products.
-    </p>
+    <p class="lede">Nam builds machine-learning systems end to end and ships them as products.</p>
+    <AskForm />
     <p class="hero__meta">
-      Master of Data Science at Monash. Open to part-time roles and internships now, and
-      full-time from July 2027.
+      Open to part-time roles and internships now, and full-time from July 2027.
     </p>
-    <div class="actions">
-      <button type="button" class="button button--primary" data-open-chat>
-        Ask the assistant about Nam
-      </button>
-      <a class="button" href="/about/">Experience and skills</a>
-    </div>
   </section>
 
-  <section class="section" aria-labelledby="featured-title">
-    <h2 id="featured-title">Featured projects</h2>
-    <div class="grid grid--featured">
-      {featured.map((project) => <ProjectCard project={project} withImage />)}
+  <section class="section" aria-labelledby="projects-title">
+    <h2 id="projects-title">Projects</h2>
+    <div class="grid grid--home">
+      {projects.map((project, i) => <ProjectCard project={project} detail="highlight" eager={i < 2} />)}
     </div>
-  </section>
-
-  <section class="section" aria-labelledby="more-title">
-    <h2 id="more-title">More projects</h2>
-    <div class="grid">
-      {others.map((project) => <ProjectCard project={project} />)}
-    </div>
-  </section>
-
-  <section class="section callout" aria-labelledby="assistant-title">
-    <h2 id="assistant-title">About the assistant</h2>
-    <p>
-      It runs on Nam's own computer, not a third-party AI service, and answers only from
-      this site's public pages. <a href="/privacy/">What it logs, and its full instructions</a>.
-    </p>
   </section>
 </Base>

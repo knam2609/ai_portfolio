@@ -245,6 +245,63 @@ pre {
 .hero__meta {
   color: var(--muted);
   max-width: var(--measure);
+  margin-top: 1.5rem;
+}
+
+.ask {
+  max-width: var(--measure);
+  margin-top: 1.75rem;
+}
+
+.ask__box {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.4rem;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.ask__box:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ask__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.1rem;
+}
+
+.ask__input:focus {
+  outline: none;
+}
+
+.ask__input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.ask__suggestions {
+  list-style: none;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ask__note {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .actions {
@@ -302,19 +359,6 @@ pre {
   font-size: 0.95rem;
 }
 
-.callout {
-  margin-top: 3.5rem;
-  padding: 1.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--accent-soft);
-  max-width: var(--measure);
-}
-
-.callout > :last-child {
-  margin-bottom: 0;
-}
-
 /* ---------- Project cards ---------- */
 
 .grid {
@@ -323,8 +367,20 @@ pre {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
 }
 
-.grid--featured {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+/* Seven cards on a wide screen: two, three, two. */
+@media (min-width: 60rem) {
+  .grid--home {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .grid--home > * {
+    grid-column: span 2;
+  }
+
+  .grid--home > :nth-child(-n + 2),
+  .grid--home > :nth-child(n + 6) {
+    grid-column: span 3;
+  }
 }
 
 .card {
@@ -345,6 +401,7 @@ pre {
 /* The image is out of the flow, so a tall one can't stretch the card past 16:9. */
 .card__media {
   position: relative;
+  overflow: hidden;
   aspect-ratio: 16 / 9;
   background: var(--code-bg);
   border-bottom: 1px solid var(--border);
@@ -357,6 +414,36 @@ pre {
   height: 100%;
   object-fit: cover;
   object-position: top;
+}
+
+/* Diagrams have dark text and no background of their own, in dark mode too. */
+.card__media img,
+.snapshot img {
+  background: #ffffff;
+}
+
+/* Charts are drawn on white, and their axes sit at the edges. */
+.card__media--chart {
+  background: #ffffff;
+}
+
+.card__media--chart img {
+  object-fit: contain;
+  object-position: center;
+}
+
+/* A phone standing in the frame, cut off at the bottom. */
+.card__media--phone {
+  background: var(--accent-soft);
+}
+
+.card__media--phone img {
+  inset: 1.25rem auto auto 50%;
+  width: min(13rem, 52%);
+  height: auto;
+  margin-left: max(-6.5rem, -26%);
+  border-radius: 1rem;
+  box-shadow: var(--shadow);
 }
 
 .card__body {
@@ -396,6 +483,20 @@ pre {
   color: var(--muted);
   font-size: 0.97rem;
   flex: 1;
+}
+
+.card__stat {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.card__stat strong {
+  margin-right: 0.35rem;
+  color: var(--accent);
+  font-size: 1.6rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .chips {
@@ -999,6 +1100,68 @@ pre {
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
+  }
+
+  .card,
+  .card__media img {
+    transition:
+      transform 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+
+  .card:hover,
+  .card:focus-within {
+    transform: translateY(-3px);
+  }
+
+  .card:hover .card__media img,
+  .card:focus-within .card__media img {
+    transform: scale(1.03);
+  }
+
+  .card:hover .card__media--phone img,
+  .card:focus-within .card__media--phone img {
+    transform: translateY(-0.75rem);
+  }
+
+  /* Pages cross-fade, and a card's image turns into the same image on the project page.
+     Browsers without cross-page view transitions just load the page. A name must be
+     unique on its page, and the CSP allows no style="", so each project has a rule
+     (tests/dist checks that none is missing). */
+  @view-transition {
+    navigation: auto;
+  }
+
+  .site-header {
+    view-transition-name: site-header;
+  }
+
+  .cover-gridcast {
+    view-transition-name: cover-gridcast;
+  }
+
+  .cover-edge-royale {
+    view-transition-name: cover-edge-royale;
+  }
+
+  .cover-briefly {
+    view-transition-name: cover-briefly;
+  }
+
+  .cover-thesis-eval {
+    view-transition-name: cover-thesis-eval;
+  }
+
+  .cover-minime {
+    view-transition-name: cover-minime;
+  }
+
+  .cover-vn-index {
+    view-transition-name: cover-vn-index;
+  }
+
+  .cover-dinetext {
+    view-transition-name: cover-dinetext;
   }
 
   /* Folds slide open where the browser can animate to a natural height. */

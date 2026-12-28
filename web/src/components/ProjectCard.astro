@@ -1,38 +1,53 @@
 ---
 import { Image } from 'astro:assets';
 
-import { projectSnapshots, type Project } from '../lib/projects.ts';
+import { projectSnapshots, shortTitle, type Project } from '../lib/projects.ts';
 
 interface Props {
   project: Project;
-  /** Show the first snapshot (featured cards). */
-  withImage?: boolean;
+  /** Under the tagline: the project's first highlight, or its stack. */
+  detail: 'highlight' | 'stack';
   headingLevel?: 2 | 3;
+  /** Load the image straight away (cards near the top of the page). */
+  eager?: boolean;
 }
 
-const { project, withImage = false, headingLevel = 3 } = Astro.props;
+const { project, detail, headingLevel = 3, eager = false } = Astro.props;
 const Heading = `h${headingLevel}` as 'h2' | 'h3';
-const snapshot = withImage ? projectSnapshots(project)[0] : undefined;
-const href = `/projects/${project.id}/`;
+const cover = projectSnapshots(project).find((s) => s.cover);
+const highlight = project.data.highlights[0];
+const loading = eager ? 'eager' : 'lazy';
+
+/** Phone screenshots stand in the frame; wide charts keep their edges; the rest fill it. */
+const ratio = cover ? cover.image.width / cover.image.height : 1;
+const fit = ratio < 0.67 ? 'phone' : ratio > 1.8 ? 'chart' : 'fill';
 ---
 
-<article class:list={['card', { 'card--featured': withImage }]}>
+<article class="card">
   {
-    snapshot && (
-      <div class="card__media">
-        {snapshot.image.format === 'svg' ? (
-          <img src={snapshot.image.src} width={snapshot.image.width} height={snapshot.image.height} alt="" decoding="async" />
+    cover && (
+      <div class:list={['card__media', `card__media--${fit}`]}>
+        {cover.image.format === 'svg' ? (
+          <img class={`cover-${project.id}`} src={cover.image.src} width={cover.image.width} height={cover.image.height} alt="" loading={loading} decoding="async" />
         ) : (
-          <Image src={snapshot.image} alt="" widths={[480, 960]} sizes="(min-width: 64rem) 30rem, 100vw" loading="eager" />
+          <Image class={`cover-${project.id}`} src={cover.image} alt="" widths={fit === 'phone' ? [320, 600] : [480, 960]} sizes={fit === 'phone' ? '14rem' : '(min-width: 64rem) 32rem, 100vw'} loading={loading} />
         )}
       </div>
     )
   }
   <div class="card__body">
-    <Heading class="card__title"><a href={href}>{project.data.title}</a></Heading>
+    <Heading class="card__title"><a href={`/projects/${project.id}/`}>{shortTitle(project)}</a></Heading>
     <p class="card__summary">{project.data.tagline}</p>
-    <ul class="chips" aria-label="Stack">
-      {project.data.stack.slice(0, 4).map((tech) => <li>{tech}</li>)}
-    </ul>
+    {
+      detail === 'highlight' && highlight ? (
+        <p class="card__stat">
+          <strong>{highlight.value}</strong> {highlight.label}
+        </p>
+      ) : (
+        <ul class="chips" aria-label="Stack">
+          {project.data.stack.slice(0, 4).map((tech) => <li>{tech}</li>)}
+        </ul>
+      )
+    }
   </div>
 </article>

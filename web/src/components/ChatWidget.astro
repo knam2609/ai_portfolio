@@ -6,15 +6,10 @@
 import { getEntry } from 'astro:content';
 
 import { getProjects } from '../lib/projects.ts';
+import { PANEL_SUGGESTIONS } from '../lib/suggestions.ts';
 import { siteConfig } from '../site-config.ts';
 
 const projects = (await getProjects()).map((p) => ({ slug: p.id, title: p.data.title }));
-/** Starter questions, checked against the real model (they get grounded answers). */
-const suggestions = [
-  'What is GridCast-AU?',
-  'What roles is Nam looking for?',
-  "What is Nam's thesis about?",
-];
 const faq = await getEntry('faq', 'faq');
 if (!faq) throw new Error('knowledge/faq.md is missing');
 ---
@@ -59,7 +54,7 @@ if (!faq) throw new Error('knowledge/faq.md is missing');
         <p>Ask about Nam's projects, skills, education or experience. For example:</p>
         <ul class="chat__suggestions">
           {
-            suggestions.map((s) => (
+            PANEL_SUGGESTIONS.map((s) => (
               <li>
                 <button type="button" class="suggestion" data-suggest disabled>
                   {s}

@@ -1,10 +1,10 @@
 ---
 title: MiniMe
 summary: A small decoder-only language model (up to 49M parameters), trained from scratch to write in one person's voice, with a controlled study of how much general language ability that costs.
-tagline: A small language model trained from scratch to write in one person's voice.
+tagline: A small language model with one person's voice.
 highlights:
   - value: "49M"
-    label: "parameters in the final model"
+    label: "parameters, trained from scratch"
   - value: "904M"
     label: "tokens of pretraining text"
   - value: "34 hours"
