@@ -1,0 +1,59 @@
+---
+/**
+ * GridCast's demo: draw the next day's demand, then compare with the model and with what
+ * happened. The behaviour is in scripts/demos/gridcast.ts; the numbers are real, from the
+ * project's public snapshot (tools/build_demo_data.py).
+ */
+const days = [
+  { id: 'typical', label: 'Typical day' },
+  { id: 'random', label: 'Random day' },
+  { id: 'spike', label: 'Price spike' },
+  { id: 'worst', label: 'Its worst day' },
+];
+---
+
+<section class="demo" aria-labelledby="demo-title">
+  <h2 class="demo__title" id="demo-title">Can you beat the model?</h2>
+  <p class="demo__lede">Drag across the chart to forecast Victoria's electricity demand for the next day.</p>
+  <gridcast-demo class="gc">
+    <fieldset class="demo__choices">
+      <legend class="visually-hidden">Day to forecast</legend>
+      {
+        days.map(({ id, label }, i) => (
+          <label class="choice">
+            <input type="radio" name="gridcast-day" value={id} checked={i === 0} autocomplete="off" />
+            <span>{label}</span>
+          </label>
+        ))
+      }
+    </fieldset>
+    <svg class="gc-chart" data-ref="chart" role="group" aria-label="Demand the day before, and your forecast of the next day"></svg>
+    <ul class="gc-key" aria-label="Lines">
+      <li class="gc-key__real">Real <span class="gc-key__value" data-ref="read-real"></span></li>
+      <li class="gc-key__you">You <span class="gc-key__value" data-ref="read-you"></span></li>
+      <li class="gc-key__model" data-ref="key-model" hidden>GridCast <span class="gc-key__value" data-ref="read-model"></span></li>
+      <li class="gc-key__range" data-ref="key-range" hidden>80% range <span class="gc-key__value" data-ref="read-range"></span></li>
+    </ul>
+    <div class="demo__foot">
+      <button type="button" class="button button--primary" data-ref="compare">Compare</button>
+      <p class="demo__result" data-ref="result" aria-live="polite"></p>
+    </div>
+    <details class="gc-numbers" data-ref="numbers" hidden>
+      <summary>Numbers</summary>
+      <table>
+        <thead>
+          <tr><th scope="col">MW at</th><th scope="col">You</th><th scope="col">GridCast</th><th scope="col">Real</th></tr>
+        </thead>
+        <tbody data-ref="rows"></tbody>
+      </table>
+    </details>
+  </gridcast-demo>
+  <p class="demo__note">
+    Days the model never trained on. Times are AEST. Demand © AEMO; weather by
+    <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
+  </p>
+</section>
+
+<script>
+  import '../../scripts/demos/gridcast.ts';
+</script>

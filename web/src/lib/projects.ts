@@ -56,6 +56,8 @@ const IMAGES = import.meta.glob<ImageMetadata>(
 );
 
 export interface Snapshot {
+  /** Its file name in the project's snapshot folder. */
+  file: string;
   image: ImageMetadata;
   alt: string;
   /** Shown on the project's card; the card's image turns into this one (global.css). */
@@ -73,6 +75,6 @@ export function projectSnapshots(project: Project): Snapshot[] {
     const key = `../../../knowledge/snapshots/${project.id}/${file}`;
     const image = IMAGES[key];
     if (!image) throw new Error(`missing snapshot knowledge/snapshots/${project.id}/${file}`);
-    return { image, alt, cover: file === cover };
+    return { file, image, alt, cover: file === cover };
   });
 }
