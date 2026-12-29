@@ -3,8 +3,12 @@ import { Image } from 'astro:assets';
 import { render } from 'astro:content';
 
 import BrieflyPhone from '../../components/demos/BrieflyPhone.astro';
+import DineTextDemo from '../../components/demos/DineTextDemo.astro';
+import EdgeRoyaleDemo from '../../components/demos/EdgeRoyaleDemo.astro';
 import GridCastDemo from '../../components/demos/GridCastDemo.astro';
 import MiniMeDemo from '../../components/demos/MiniMeDemo.astro';
+import ThesisDemo from '../../components/demos/ThesisDemo.astro';
+import VnIndexDemo from '../../components/demos/VnIndexDemo.astro';
 import Fold from '../../components/Fold.astro';
 import Base from '../../layouts/Base.astro';
 import { getProjects, projectLinks, projectSnapshots, shortTitle, type Project } from '../../lib/projects.ts';
@@ -62,6 +66,10 @@ const minutes = Math.max(1, Math.round((project.body ?? '').split(/\s+/).length 
     {project.id === 'gridcast' && <GridCastDemo />}
     {project.id === 'minime' && <MiniMeDemo />}
     {project.id === 'briefly' && <BrieflyPhone snapshots={snapshots} coverClass={`cover-${project.id}`} />}
+    {project.id === 'edge-royale' && <EdgeRoyaleDemo />}
+    {project.id === 'thesis-eval' && <ThesisDemo />}
+    {project.id === 'vn-index' && <VnIndexDemo writeup={project.body ?? ''} />}
+    {project.id === 'dinetext' && <DineTextDemo />}
 
     <dl class="highlights" aria-label="Highlights">
       {

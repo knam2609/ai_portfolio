@@ -1,0 +1,34 @@
+---
+/**
+ * DineText's demo: join a made-up restaurant's list, and see what its staff see. The
+ * behaviour is in scripts/demos/dinetext.ts. The app itself is live, but trying it means
+ * giving a real phone number, so this copies the steps with nothing sent.
+ */
+const others = [
+  { name: 'Casey', phone: '+61******110' },
+  { name: 'Sam', phone: '+61******157' },
+];
+---
+
+<section class="demo" aria-labelledby="demo-title">
+  <h2 class="demo__title" id="demo-title">Be the customer</h2>
+  <p class="demo__lede">Join a restaurant's list, and watch what its staff see.</p>
+  <dinetext-demo class="dt">
+    <div class="dt-phone" data-ref="phone" role="group" aria-label="Your phone" tabindex="-1"></div>
+    <div class="dt-desk" role="group" aria-labelledby="dt-desk">
+      <p class="dt-label" id="dt-desk">The restaurant's dashboard</p>
+      <h3 class="dt-heading">Subscribers</h3>
+      <ul class="dt-list" data-ref="subscribers">
+        {others.map(({ name, phone }) => <li><span>{name}</span> <span class="dt-number">{phone}</span></li>)}
+      </ul>
+      <h3 class="dt-heading">Scheduled</h3>
+      <p class="dt-scheduled"><span data-ref="message"></span> <span class="dt-badge" data-ref="status"></span></p>
+    </div>
+    <p class="demo__result" data-ref="result" aria-live="polite"></p>
+  </dinetext-demo>
+  <p class="demo__note">A copy of the steps with a made-up restaurant and number. Nothing is sent, and your name stays on this page.</p>
+</section>
+
+<script>
+  import '../../scripts/demos/dinetext.ts';
+</script>

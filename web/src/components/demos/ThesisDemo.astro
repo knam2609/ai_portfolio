@@ -1,0 +1,44 @@
+---
+/**
+ * The thesis's demo: guess how two claims relate, with the thesis's six labels. The
+ * behaviour and the claims are in scripts/demos/thesis.ts. The claims are made up: the
+ * thesis's own data and results are private until it is submitted.
+ */
+const labels = [
+  { id: 'corroboration', label: 'Corroboration', hint: 'they agree' },
+  { id: 'complementary', label: 'Complementary findings', hint: 'both hold, for different cases' },
+  { id: 'scope', label: 'Non-comparable scope', hint: 'one answers another question' },
+  { id: 'conflict', label: 'Comparable conflict', hint: "they can't both be right" },
+  { id: 'insufficient', label: 'Insufficient evidence', hint: "the papers don't settle it" },
+  { id: 'unassessable', label: 'Status not assessable', hint: "you can't see the result" },
+];
+---
+
+<section class="demo" aria-labelledby="demo-title">
+  <h2 class="demo__title" id="demo-title">Do these papers agree?</h2>
+  <p class="demo__lede">Two made-up papers, one question. Pick the label that fits.</p>
+  <thesis-demo class="th">
+    <p class="th-question"><span class="th-count" data-ref="count"></span> <strong data-ref="question"></strong></p>
+    <dl class="th-claims">
+      <div class="th-claim"><dt>Paper A</dt><dd data-ref="a"></dd></div>
+      <div class="th-claim"><dt>Paper B</dt><dd data-ref="b"></dd></div>
+    </dl>
+    <div class="th-labels" role="group" aria-label="How the claims relate">
+      {
+        labels.map(({ id, label, hint }) => (
+          <button type="button" class="th-label" value={id}>
+            <strong>{label}</strong> <span>{hint}</span>
+          </button>
+        ))
+      }
+    </div>
+    <div class="demo__foot th-foot">
+      <p class="demo__result" data-ref="result" aria-live="polite"></p>
+      <button type="button" class="button button--primary" data-ref="next" hidden></button>
+    </div>
+  </thesis-demo>
+</section>
+
+<script>
+  import '../../scripts/demos/thesis.ts';
+</script>

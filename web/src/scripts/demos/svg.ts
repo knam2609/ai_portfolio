@@ -31,5 +31,23 @@ export function part<T extends Element = HTMLElement>(root: Element, name: strin
 export const reducedMotion = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/**
+ * Call `paint` with the progress of an animation, from 0 to 1 and easing out. With reduced
+ * motion it goes straight to 1. Returns a function that stops it.
+ */
+export function animate(durationMs: number, paint: (progress: number) => void): () => void {
+  if (reducedMotion()) {
+    paint(1);
+    return () => {};
+  }
+  const start = performance.now();
+  let frame = requestAnimationFrame(function tick(time) {
+    const t = Math.min(1, Math.max(0, (time - start) / durationMs));
+    paint(1 - (1 - t) ** 3);
+    if (t < 1) frame = requestAnimationFrame(tick);
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
 const NUMBER = new Intl.NumberFormat('en-AU', { maximumFractionDigits: 0 });
 export const whole = (value: number): string => NUMBER.format(value);

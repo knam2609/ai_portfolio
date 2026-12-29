@@ -1,0 +1,60 @@
+---
+/**
+ * The VN-Index demo: judge the same forecasts three ways, and the ranking changes. The
+ * behaviour is in scripts/demos/vn-index.ts; the numbers are the results table of the
+ * project's own page, read when the site is built.
+ */
+import { modelRun } from '../../lib/vn-index.ts';
+
+interface Props {
+  /** The project page's Markdown. */
+  writeup: string;
+}
+
+const { date, results } = modelRun(Astro.props.writeup);
+const metrics = [
+  { id: 'mae', label: 'Price error' },
+  { id: 'rmse', label: 'Big misses' },
+  { id: 'direction', label: 'Up or down' },
+];
+---
+
+<section class="demo" aria-labelledby="demo-title">
+  <h2 class="demo__title" id="demo-title">Which model wins?</h2>
+  <p class="demo__lede">It depends on how you judge them.</p>
+  <vn-index-demo class="vn">
+    <fieldset class="demo__choices">
+      <legend class="visually-hidden">Judge by</legend>
+      {
+        metrics.map(({ id, label }, i) => (
+          <label class="choice">
+            <input type="radio" name="vn-metric" value={id} checked={i === 0} autocomplete="off" />
+            <span>{label}</span>
+          </label>
+        ))
+      }
+    </fieldset>
+    <p class="vn-scale" data-ref="scale"></p>
+    <ol class="vn-list" data-ref="list">
+      {
+        results.map(({ model, mae, rmse, direction }) => {
+          const baseline = model === 'Exponential smoothing';
+          return (
+            <li class:list={['vn-row', { 'vn-row--baseline': baseline }]} data-mae={mae} data-rmse={rmse} data-direction={direction}>
+              <span class="vn-rank" />
+              <span class="vn-model">{model}{baseline && ' (the simple baseline)'}</span>
+              <span class="vn-value" />
+              <span class="vn-track"><span class="vn-bar" /></span>
+            </li>
+          );
+        })
+      }
+    </ol>
+    <p class="demo__result" data-ref="caption" aria-live="polite"></p>
+  </vn-index-demo>
+  <p class="demo__note">One run over 20 trading days, on {date}. Other days rank them differently.</p>
+</section>
+
+<script>
+  import '../../scripts/demos/vn-index.ts';
+</script>

@@ -7,7 +7,7 @@
  * The numbers are bundled (tools/build_demo_data.py): nothing is fetched or sent.
  */
 import data from '../../data/minime-demo.json';
-import { part, reducedMotion, whole } from './svg.ts';
+import { animate, part, whole } from './svg.ts';
 
 type Panel = 'voice' | 'general';
 const PANELS: Panel[] = ['voice', 'general'];
@@ -40,19 +40,19 @@ export function dots(count: number): string {
 
 class MiniMeDemo extends HTMLElement {
   private shown: Record<Panel, number> = { voice: 0, general: 0 };
-  private frame = 0;
+  private stop = () => {};
 
   connectedCallback(): void {
     const slider = part<HTMLInputElement>(this, 'slider');
-    slider.addEventListener('input', () => this.show(Number(slider.value), !reducedMotion()));
-    this.show(Number(slider.value), false);
+    slider.addEventListener('input', () => this.show(Number(slider.value), DURATION_MS));
+    this.show(Number(slider.value), 0);
   }
 
   disconnectedCallback(): void {
-    cancelAnimationFrame(this.frame);
+    this.stop();
   }
 
-  private show(index: number, animate: boolean): void {
+  private show(index: number, durationMs: number): void {
     const mix = data.mixes[index];
     if (!mix) return;
     part(this, 'slider').setAttribute('aria-valuetext', `${mix.chat}%`);
@@ -60,7 +60,7 @@ class MiniMeDemo extends HTMLElement {
     part(this, 'caption').textContent = CAPTIONS[mix.chat] ?? '';
     for (const panel of PANELS) part(this, panel).textContent = whole(mix[panel]);
 
-    cancelAnimationFrame(this.frame);
+    this.stop();
     const from = { ...this.shown };
     const paint = (progress: number) => {
       for (const panel of PANELS) {
@@ -69,14 +69,8 @@ class MiniMeDemo extends HTMLElement {
         part<SVGPathElement>(this, `${panel}-dots`).setAttribute('d', dots(count));
       }
     };
-    if (!animate) return paint(1);
-    const start = performance.now();
-    const tick = (time: number) => {
-      const t = Math.min(1, Math.max(0, (time - start) / DURATION_MS));
-      paint(1 - (1 - t) ** 3);
-      if (t < 1) this.frame = requestAnimationFrame(tick);
-    };
-    this.frame = requestAnimationFrame(tick);
+    if (durationMs) this.stop = animate(durationMs, paint);
+    else paint(1);
   }
 }
 
