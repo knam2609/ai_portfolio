@@ -18,7 +18,7 @@ snapshots:
   - file: home.png
     alt: The DineText home page. The headline reads "Turn one-time guests into regulars with SMS", with buttons to create a restaurant account or sign in to the dashboard.
   - file: send-sms.png
-    alt: The Send SMS page with demo data. A restaurant picks recipients and writes a message, with an option to schedule it; below, two scheduled messages personalised with each customer's name are pending.
+    alt: The Send SMS page with demo data. A restaurant picks recipients and writes a message, with an option to schedule it; below, two scheduled messages are pending. The app greets each customer by name when it sends them.
   - file: subscribers.png
     alt: The Subscribers page with demo data. Six subscribers are listed with their sign-up times, and every phone number is masked except its last three digits.
 ---
