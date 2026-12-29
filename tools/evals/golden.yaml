@@ -45,6 +45,16 @@ cases:
       - ["re:\\bscientific\\b", evidence synthesis, synthesis]
       - [language model, language models, LLM, LLMs]
 
+  - id: thesis-labels
+    ask: What labels does Nam's thesis use for pairs of claims?
+    facts:
+      - [corroboration]
+      - [complementary findings, complementary]
+      - [non-comparable scope, non-comparable]
+      - [comparable conflict]
+      - [insufficient evidence]
+      - [status not assessable, not assessable]
+
   - id: roles-wanted
     ask: What kind of roles is Nam looking for?
     facts:

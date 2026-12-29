@@ -1,0 +1,47 @@
+---
+/**
+ * edge_royale's demo: 200 games against the rule-based bot, before and after. The behaviour
+ * is in scripts/demos/edge-royale.ts; the numbers are from the promoted model's committed
+ * evaluation report (tools/build_demo_data.py). It is a score, not a match replay: the
+ * game uses another game's card names (docs/PLAN.md, "Site").
+ */
+import data from '../../data/edge-royale-demo.json';
+import { COLUMNS, GAP } from '../../scripts/demos/squares.ts';
+
+const versions = [
+  { id: 'old', label: 'Old Edger' },
+  { id: 'new', label: 'New Edger' },
+];
+const [width, height] = [COLUMNS - GAP, data.games / COLUMNS - GAP];
+---
+
+<section class="demo" aria-labelledby="demo-title">
+  <h2 class="demo__title" id="demo-title">How good did Edger get?</h2>
+  <p class="demo__lede">Each square is a game against the same rule-based bot.</p>
+  <edge-royale-demo class="er">
+    <fieldset class="demo__choices">
+      <legend class="visually-hidden">Version of Edger</legend>
+      {
+        versions.map(({ id, label }, i) => (
+          <label class="choice">
+            <input type="radio" name="edger-version" value={id} checked={i === 0} autocomplete="off" />
+            <span>{label}</span>
+          </label>
+        ))
+      }
+    </fieldset>
+    <p class="er-score">
+      <span class="er-side er-side--edger">Edger <strong data-ref="won"></strong></span>
+      <span class="er-side er-side--bot"><strong data-ref="lost"></strong> Bot</span>
+    </p>
+    <svg class="er-games" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+      <path class="er-won" data-ref="won-squares"></path>
+      <path class="er-lost" data-ref="lost-squares"></path>
+    </svg>
+    <p class="demo__result" data-ref="caption" aria-live="polite"></p>
+  </edge-royale-demo>
+</section>
+
+<script>
+  import '../../scripts/demos/edge-royale.ts';
+</script>

@@ -12,10 +12,15 @@ themselves published, so no number on the site is typed by hand:
 * MiniMe: the committed reports of the study that varied how much of the training mix was
   Nam's own chat. Loss is given as perplexity, exp(loss): how many equally likely options
   the model is torn between.
+* edge_royale: the evaluation report committed with the promoted Edger. It has the new
+  model's record against the rule-based bot, and the score of the model it replaced over
+  the same number of games.
+
+The VN-Index demo needs no file here: it reads the table in knowledge/projects/vn-index.md.
 
 Usage:
     uv run python tools/build_demo_data.py [--gridcast SNAPSHOT.zip] [--minime REPO_DIR]
-                                           [--out DIR]
+                                           [--edge-royale REPO_DIR] [--out DIR]
 
 Exit codes: 0 written, 2 the input is missing, changed or not what the demo expects.
 """
@@ -57,6 +62,10 @@ HALF_HOURS = slice(5, None, 6)
 PERSONAL = "perplexity.personal.loss"
 GENERAL = "perplexity.general_weighted.loss"
 CHAT_SHARES = (0, 25, 50, 100)
+
+EDGER_REPORT = "artifacts/edger-training/promoted/edger_policy_current_report.json"
+#: The model the knowledge base describes. A later promotion needs new text there too.
+EDGER_MODEL = "edger_v2_candidate_20261123-L_c3"
 
 
 class DemoDataError(Exception):
@@ -148,6 +157,29 @@ def minime(repo: Path) -> dict[str, Any]:
     }
 
 
+def edge_royale(repo: Path) -> dict[str, Any]:
+    report = json.loads((repo / EDGER_REPORT).read_text("utf-8"))
+    if report["promoted_model_id"] != EDGER_MODEL:
+        raise DemoDataError(f"the promoted model is {report['promoted_model_id']}")
+    new = report["matchups"]["heuristic"]
+    games = new["games"]
+    # The demo draws one square per game, won or lost.
+    if new["wins"] + new["losses"] != games:
+        raise DemoDataError("the new model's games are not all wins and losses")
+
+    # The old model's reference run is published as its score alone, over as many games
+    # (a win scores 1, a draw 0.5). The run itself had no draws: 104 won, 96 lost.
+    old_wins = report["gates"]["frozen_league"]["champion_reference_mean"] * games
+    if not math.isclose(old_wins, round(old_wins), abs_tol=1e-6):
+        raise DemoDataError(f"the old model's score is not a whole number of wins: {old_wins}")
+
+    return {
+        "source": {"url": "https://github.com/knam2609/edge_royale", "files": [EDGER_REPORT]},
+        "games": games,
+        "wins": {"old": round(old_wins), "new": new["wins"]},
+    }
+
+
 def dump(data: dict[str, Any]) -> str:
     """JSON with one line per list of numbers, so a change is readable in a diff."""
 
@@ -168,10 +200,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the data behind the project demos.")
     parser.add_argument("--gridcast", type=Path, help=f"the snapshot from {SNAPSHOT_URL}")
     parser.add_argument("--minime", type=Path, help="a checkout of the MiniMe repository")
+    parser.add_argument("--edge-royale", type=Path, help="a checkout of edge_royale's main")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args(argv)
-    if not args.gridcast and not args.minime:
-        parser.error("nothing to build: give --gridcast, --minime or both")
+    if not args.gridcast and not args.minime and not args.edge_royale:
+        parser.error("nothing to build: give --gridcast, --minime or --edge-royale")
 
     try:
         built = {}
@@ -179,6 +212,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             built["gridcast-demo.json"] = gridcast(args.gridcast)
         if args.minime:
             built["minime-demo.json"] = minime(args.minime)
+        if args.edge_royale:
+            built["edge-royale-demo.json"] = edge_royale(args.edge_royale)
     except (OSError, KeyError, ValueError, zipfile.BadZipFile, DemoDataError) as error:
         print(f"build_demo_data: {type(error).__name__}: {error}", file=sys.stderr)
         return 2

@@ -69,14 +69,18 @@
 
   <!-- Relationship labels -->
   <text class="bt" x="16" y="356">Relationship label for each claim pair</text>
-  <rect class="pill" x="16" y="370" width="200" height="36" rx="18"/>
-  <text class="bd" x="116" y="393" text-anchor="middle">Corroboration</text>
-  <rect class="pill" x="232" y="370" width="200" height="36" rx="18"/>
-  <text class="bd" x="332" y="393" text-anchor="middle">Scope difference</text>
-  <rect class="pill" x="448" y="370" width="200" height="36" rx="18"/>
-  <text class="bd" x="548" y="393" text-anchor="middle">Comparable conflict</text>
-  <rect class="pill" x="664" y="370" width="200" height="36" rx="18"/>
-  <text class="bd" x="764" y="393" text-anchor="middle">Insufficient evidence</text>
+  <rect class="pill" x="16" y="370" width="112" height="36" rx="18"/>
+  <text class="bd" x="72" y="393" text-anchor="middle">Corroboration</text>
+  <rect class="pill" x="136" y="370" width="166" height="36" rx="18"/>
+  <text class="bd" x="219" y="393" text-anchor="middle">Complementary findings</text>
+  <rect class="pill" x="310" y="370" width="162" height="36" rx="18"/>
+  <text class="bd" x="391" y="393" text-anchor="middle">Non-comparable scope</text>
+  <rect class="pill" x="480" y="370" width="146" height="36" rx="18"/>
+  <text class="bd" x="553" y="393" text-anchor="middle">Comparable conflict</text>
+  <rect class="pill" x="634" y="370" width="150" height="36" rx="18"/>
+  <text class="bd" x="709" y="393" text-anchor="middle">Insufficient evidence</text>
+  <rect class="pill" x="792" y="370" width="152" height="36" rx="18"/>
+  <text class="bd" x="868" y="393" text-anchor="middle">Status not assessable</text>
 
   <!-- Evaluation plan -->
   <rect class="eval" x="16" y="430" width="928" height="94" rx="10"/>

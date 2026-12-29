@@ -5,8 +5,8 @@ tagline: Can AI combine research papers without overstating them?
 highlights:
   - value: "4"
     label: "pipeline stages, from claims to synthesis"
-  - value: "4"
-    label: "ways two claims can relate, from corroboration to conflict"
+  - value: "6"
+    label: "labels for a pair of claims, from corroboration to conflict"
   - value: "3"
     label: "test domains: health informatics, robotics and NLP"
 stack: [Python, Large language models, Evaluation design, NLP]
@@ -15,7 +15,7 @@ featured: false
 status: In progress (as of December 2026). The code and results are private until the thesis is submitted.
 snapshots:
   - file: pipeline.svg
-    alt: The thesis's staged pipeline. An evidence pack goes through claim extraction, cross-paper comparison, verification and qualified synthesis, with an evidence ledger and four relationship labels for each claim pair.
+    alt: The thesis's staged pipeline. An evidence pack goes through claim extraction, cross-paper comparison, verification and qualified synthesis, with an evidence ledger and six relationship labels for claim pairs.
 ---
 
 ## What it is
@@ -29,7 +29,13 @@ The thesis is about trustworthy use of language models for scientific evidence s
 - **Literature review.** Nam reviewed retrieval-augmented generation, claim verification, multi-agent debate and scientific evidence synthesis. He identified a testable gap in how current methods compare results across papers and handle repeated evidence.
 - **A staged pipeline.** He designed an agentic pipeline with four stages: claim extraction, cross-paper comparison, verification and qualified synthesis. Structured records link each claim to its evidence span in the paper and to the conditions of the study.
 - **An evidence ledger.** Repeated reports of the same result are grouped, so one result isn't counted as independent corroboration.
-- **Relationship labels.** Each pair of claims from different papers is labelled as corroboration, a scope difference, a comparable conflict, or insufficient evidence.
+- **Relationship labels.** Each pair of claims from different papers gets one of six labels:
+  - **Corroboration:** the two results agree.
+  - **Complementary findings:** both results hold, for different cases.
+  - **Non-comparable scope:** at least one result doesn't test the claim in question.
+  - **Comparable conflict:** the two results can't both hold under the same conditions.
+  - **Insufficient evidence:** the papers don't settle whether the results agree.
+  - **Status not assessable:** the pair can't be judged from the papers supplied.
 - **Evaluation plan.** The evaluation covers three domains (health informatics, robotics and NLP), with expert annotations, baselines, ablations and controlled robustness tests. It measures unsupported claims, retained qualifications, token cost and latency.
 
 ## Why it is relevant to industry work

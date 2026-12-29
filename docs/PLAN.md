@@ -108,8 +108,11 @@ Both the site's project pages and the bot's index are built from `knowledge/proj
   - **GridCast:** draw Victoria's demand for the next day, then compare with the model and the real day. It offers the four windows of the public snapshot that come from the holdout year, which a fixed rule picked, including the model's worst day.
   - **MiniMe:** a slider over the four training mixes the study compared, with perplexity as dots.
   - **Briefly:** the four screenshots in a phone, switched by the app's own tab bar. CSS only.
-  - **Data:** bundled into the page's script, since the CSP's `connect-src` allows only the API. `tools/build_demo_data.py` writes `web/src/data/` from what the projects published (GridCast's snapshot is checked against its SHA-256), so no number is typed by hand.
-- **Next UI step:** demos for the thesis, VN-Index, DineText and edge_royale.
+  - **edge_royale** (2026-12-29): 200 games against the rule-based bot, one square each, for the old Edger and the new one.
+  - **Thesis:** guess how two claims relate, with the six labels of the thesis's current decision guide. The papers are made up, and the page says so: the thesis's own data stays private.
+  - **VN-Index:** one run's models ranked by price error, big misses or direction. The ranking changes with the measure.
+  - **DineText:** join a made-up restaurant's list, then stay or unsubscribe before a scheduled text goes out. It copies the app's steps because trying the real one takes a phone number.
+  - **Data:** bundled into the page's script, since the CSP's `connect-src` allows only the API. `tools/build_demo_data.py` writes `web/src/data/` from what the projects published (GridCast's snapshot is checked against its SHA-256), and the VN-Index demo reads the results table on its own page, so no number is typed by hand.
 - **edge_royale is shown, not embedded:** snapshots and the GitHub link only. The game uses another game's card names, so hosting a playable copy on an employer-facing site is an IP risk (decided 2026-12-01). Its demo is an animated score, not a match replay (decided 2026-12-26).
 - **Snapshots:** each project can list images in `knowledge/snapshots/<slug>/` (frontmatter `snapshots`). Private projects (Briefly, DineText, the thesis) are shown only through snapshots, diagrams and live links, never their code. `kb_lint` checks the images for metadata.
 - **Chat widget** (vanilla TS custom element, no framework)
