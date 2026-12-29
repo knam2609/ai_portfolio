@@ -136,6 +136,46 @@ def test_minime_refuses_scores_from_different_evaluations(tmp_path):
         demo.minime(reports(tmp_path, fingerprint="other"))
 
 
+def edger_report(tmp_path, *, model=demo.EDGER_MODEL, old=0.25, **matchup):
+    record = {"games": 40, "wins": 30, "losses": 10, "draws": 0} | matchup
+    report = {
+        "promoted_model_id": model,
+        "matchups": {"heuristic": record},
+        "gates": {"frozen_league": {"champion_reference_mean": old}},
+    }
+    file = tmp_path / demo.EDGER_REPORT
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps(report), "utf-8")
+    return tmp_path
+
+
+def test_edge_royale_counts_wins_for_both_models(tmp_path):
+    data = demo.edge_royale(edger_report(tmp_path))
+    assert data["games"] == 40
+    assert data["wins"] == {"old": 10, "new": 30}
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"model": "edger_v3"}, "promoted model is edger_v3"),
+        ({"wins": 29, "draws": 1}, "not all wins and losses"),
+        ({"losses": 9}, "not all wins and losses"),
+        ({"old": 0.26}, "whole number of wins"),
+    ],
+)
+def test_edge_royale_refuses_a_report_the_squares_cannot_show(tmp_path, change, message):
+    with pytest.raises(demo.DemoDataError, match=message):
+        demo.edge_royale(edger_report(tmp_path, **change))
+
+
+def test_the_site_ships_the_edger_scores_its_page_states():
+    data = json.loads((demo.DEFAULT_OUT / "edge-royale-demo.json").read_text("utf-8"))
+    page = (demo.REPO / "knowledge/projects/edge-royale.md").read_text("utf-8")
+    new, old = (data["wins"][model] / data["games"] for model in ("new", "old"))
+    assert f"heuristic bot: {new:.3f}, where the previous Edger scored {old:.3f}" in page
+
+
 def test_main_writes_readable_json_and_reports_bad_input(tmp_path, capsys):
     out = tmp_path / "data"
     repo = str(reports(tmp_path))

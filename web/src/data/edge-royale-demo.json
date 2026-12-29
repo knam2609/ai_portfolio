@@ -1,0 +1,8 @@
+{
+  "source": {
+    "url": "https://github.com/knam2609/edge_royale",
+    "files": ["artifacts/edger-training/promoted/edger_policy_current_report.json"]
+  },
+  "games": 200,
+  "wins": {"old": 104, "new": 187}
+}
