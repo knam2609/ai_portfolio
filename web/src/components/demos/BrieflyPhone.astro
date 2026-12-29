@@ -1,0 +1,48 @@
+---
+/**
+ * Briefly's demo: its four screenshots in a phone, switched by the app's own tab bar.
+ * It needs no script. A radio button lies over each tab in the picture, and the chosen
+ * one decides which screen shows (global.css, "Briefly").
+ */
+import { Image } from 'astro:assets';
+
+import type { Snapshot } from '../../lib/projects.ts';
+
+interface Props {
+  snapshots: Snapshot[];
+  /** Class for the cover image, which a card's image turns into. */
+  coverClass: string;
+}
+
+const { snapshots, coverClass } = Astro.props;
+
+/** The tabs as the app draws them, left to right. */
+const screens = ['Today', 'Chat', 'Memory', 'Settings'].map((tab) => {
+  const snapshot = snapshots.find((s) => s.file === `${tab.toLowerCase()}.png`);
+  if (!snapshot) throw new Error(`Briefly's phone needs a snapshot of the ${tab} tab`);
+  return { tab, ...snapshot };
+});
+if (screens.length !== snapshots.length) throw new Error("a Briefly snapshot has no tab in the phone");
+---
+
+<section class="demo demo--phone" aria-labelledby="demo-title">
+  <div class="demo__intro">
+    <h2 class="demo__title" id="demo-title">Try the app</h2>
+    <p class="demo__lede">Tap the tabs at the bottom of the phone.</p>
+  </div>
+  <fieldset class="phone">
+    <legend class="visually-hidden">App tab</legend>
+    {
+      screens.map(({ tab, cover }) => (
+        <input class="phone__tab" type="radio" name="briefly-tab" aria-label={tab} checked={cover} autocomplete="off" />
+      ))
+    }
+    <div class="phone__screens">
+      {
+        screens.map(({ image, alt, cover }) => (
+          <Image class:list={['phone__screen', cover && coverClass]} src={image} alt={alt} widths={[320, 600]} sizes="17rem" loading="eager" />
+        ))
+      }
+    </div>
+  </fieldset>
+</section>

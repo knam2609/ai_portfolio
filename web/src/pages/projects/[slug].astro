@@ -2,6 +2,9 @@
 import { Image } from 'astro:assets';
 import { render } from 'astro:content';
 
+import BrieflyPhone from '../../components/demos/BrieflyPhone.astro';
+import GridCastDemo from '../../components/demos/GridCastDemo.astro';
+import MiniMeDemo from '../../components/demos/MiniMeDemo.astro';
 import Fold from '../../components/Fold.astro';
 import Base from '../../layouts/Base.astro';
 import { getProjects, projectLinks, projectSnapshots, shortTitle, type Project } from '../../lib/projects.ts';
@@ -56,6 +59,10 @@ const minutes = Math.max(1, Math.round((project.body ?? '').split(/\s+/).length 
       </div>
     </header>
 
+    {project.id === 'gridcast' && <GridCastDemo />}
+    {project.id === 'minime' && <MiniMeDemo />}
+    {project.id === 'briefly' && <BrieflyPhone snapshots={snapshots} coverClass={`cover-${project.id}`} />}
+
     <dl class="highlights" aria-label="Highlights">
       {
         project.data.highlights.map(({ value, label }) => (
@@ -68,7 +75,8 @@ const minutes = Math.max(1, Math.round((project.body ?? '').split(/\s+/).length 
     </dl>
 
     {
-      snapshots.length > 0 && (
+      /* Briefly's are in its phone. */
+      snapshots.length > 0 && project.id !== 'briefly' && (
         <section class="snapshots" aria-label="Snapshots">
           {snapshots.map((s, i) => (
             <figure class:list={['snapshot', { 'snapshot--portrait': s.image.height > s.image.width }]}>

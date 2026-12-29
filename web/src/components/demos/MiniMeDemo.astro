@@ -1,0 +1,50 @@
+---
+/**
+ * MiniMe's demo: a slider over the four training mixes the study compared. The behaviour
+ * is in scripts/demos/minime.ts; the numbers are the study's (tools/build_demo_data.py).
+ */
+import data from '../../data/minime-demo.json';
+
+const panels = [
+  { id: 'voice', label: "On Nam's messages" },
+  { id: 'general', label: 'On general text' },
+];
+---
+
+<section class="demo" aria-labelledby="demo-title">
+  <h2 class="demo__title" id="demo-title">How much of Nam should it read?</h2>
+  <p class="demo__lede">Each dot is an option the model is torn between for the next bit of text. Fewer is better.</p>
+  <minime-demo class="mm">
+    <label class="mm-label" for="mm-slider">Nam's chat in the training mix: <strong data-ref="share">0%</strong></label>
+    <input
+      class="mm-slider"
+      id="mm-slider"
+      data-ref="slider"
+      type="range"
+      min="0"
+      max={data.mixes.length - 1}
+      step="1"
+      value="0"
+      autocomplete="off"
+    />
+    <p class="mm-stops" aria-hidden="true">{data.mixes.map(({ chat }) => <span>{chat}%</span>)}</p>
+    <div class="mm-panels">
+      {
+        panels.map(({ id, label }) => (
+          <figure class={`mm-panel mm-panel--${id}`}>
+            <svg viewBox="0 0 320 320" aria-hidden="true"><path data-ref={`${id}-dots`} /></svg>
+            <figcaption>
+              <strong data-ref={id} /> {label}
+            </figcaption>
+          </figure>
+        ))
+      }
+    </div>
+    <p class="demo__result" data-ref="caption" aria-live="polite"></p>
+  </minime-demo>
+  <p class="demo__note">Perplexity, from {data.runs} runs of each mix at 17M parameters.</p>
+</section>
+
+<script>
+  import '../../scripts/demos/minime.ts';
+</script>
