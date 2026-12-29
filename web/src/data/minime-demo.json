@@ -1,0 +1,13 @@
+{
+  "source": {
+    "url": "https://github.com/knam2609/minime",
+    "files": ["reports/noise_floor/p1-eval.json", "reports/e1/paired.json"]
+  },
+  "runs": 4,
+  "mixes": [
+    {"chat": 0, "voice": 1055.3, "general": 47.8},
+    {"chat": 25, "voice": 35.6, "general": 50.2},
+    {"chat": 50, "voice": 32.8, "general": 54.5},
+    {"chat": 100, "voice": 44.8, "general": 331.7}
+  ]
+}
